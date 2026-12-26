@@ -1,0 +1,215 @@
+/* Bloxd API の厳しめの模擬環境。公式ドキュメントにない名前・型・引数はすべて違反として記録する */
+"use strict"
+const fs = require("fs"), path = require("path"), vm = require("vm")
+const F = require("./fixtures.json")
+const set = (a) => new Set(a)
+const BLOCKS = set(F.blocks), ITEMS = set(F.items), SOUNDS = set(F.sounds), MUSIC = set(F.music), ICONS = set(F.icons), OPTS = set(F.clientOptions), ESET = set(F.entitySettings), SKINS = set(F.skins)
+OPTS.add("canEditCode")   /* README.md に「canEditCode client option」と書かれているが一覧には載っていない */
+const EMOJI = /[\p{Extended_Pictographic}\u{1F000}-\u{1FAFF}\u2190-\u21FF\u2300-\u27BF\u2B00-\u2BFF\uFE0F\u25A0-\u25FF]/u
+const JP = /[\u3040-\u30FF\u4E00-\u9FFF]/
+
+function makeWorld(opts = {}) {
+  const w = {
+    now: opts.now || 1.8e12, tickNo: 0, blocks: new Map(), loaded: new Set(), pending: new Map(), players: {}, meshes: {}, nextId: 1, db: opts.db || {}, lobby: opts.lobby || {}, ownerDbId: "db_owner",
+    violations: [], logs: [], msgs: {}, ctx: null, failDb: false, maxMesh: 400, budget: Infinity, calls: 0, texts: []
+  }
+  const bad = (m) => { w.violations.push(m); throw new Error("VIOLATION " + m) }
+  const isEnt = (e) => w.players[e] || w.meshes[e]
+  const needP = (id) => w.players[id] || bad("unknown player " + id)
+  const n = (v, m) => (typeof v === "number" && isFinite(v) ? v : bad("not a number: " + m + " = " + v))
+  const v3 = (a, m) => { if (!Array.isArray(a) || a.length !== 3) bad("not vec3: " + m); a.forEach((x) => n(x, m)) }
+  const text = (id, t, m) => {
+    const parts = typeof t === "string" ? [t] : Array.isArray(t) ? t : bad("bad text in " + m + ": " + JSON.stringify(t))
+    let s = ""
+    for (const q of parts) {
+      if (typeof q === "string") { s += q; continue }
+      if (!q || typeof q.str !== "string") bad("bad text part in " + m + ": " + JSON.stringify(q))
+      for (const k in q) if (!["str", "style"].includes(k)) bad("bad text key " + k)
+      for (const k in q.style || {}) if (!["color", "fontSize", "fontWeight", "opacity"].includes(k)) bad("bad style key " + k)
+      if (q.style && !/^(#[0-9A-Fa-f]{6}|[a-z]+)$/.test(q.style.color)) bad("bad colour " + q.style.color)
+      s += q.str
+    }
+    if (EMOJI.test(s)) bad("emoji/symbol in " + m + ": " + s)
+    if (/undefined|NaN|\[object|null/.test(s)) bad("broken text in " + m + ": " + s)
+    w.texts.push([id, m, s])
+    const p = w.players[id]
+    if (p && w.langOf && w.langOf(id) === "en" && JP.test(s.replace(/Language \/ 言語|日本語にする|日本語|表示を日本語にします/g, "").replace(p.allowJp || /(?!)/, ""))) bad("Japanese shown to an English player in " + m + ": " + s)
+    return s
+  }
+  const icon = (s) => ICONS.has(s) || F.items.includes(s) || BLOCKS.has(s) || bad("unknown icon/image " + s)
+  const chunk = (x, y, z) => [x, y, z].map((q) => Math.floor(q / 32)).join()
+  const isLoaded = (x, y, z) => w.loaded.has(chunk(x, y, z))
+  const block = (b) => BLOCKS.has(b) || b === "Air" || bad("unknown block " + b)
+  const int = (v, m) => (Number.isInteger(v) ? v : bad("not an integer: " + m + " = " + v))
+  const log = (id, t) => (w.msgs[id] || (w.msgs[id] = [])).push(t)
+  const eSet = (viewer, eid, k, v) => {
+    if (!isEnt(eid)) bad("setting on unknown entity " + eid)
+    if (!ESET.has(k)) bad("unknown entity setting " + k)
+    if (k === "nameTagInfo") { text(viewer, v.content, "nameTag"); if (v.subtitle) text(viewer, v.subtitle, "nameTagSub") }
+    if (k === "multilineTextBox") text(viewer, v.content, "textBox")
+    if (k === "interactionPrompt") text(viewer, v, "prompt")
+    const E = isEnt(eid);
+    (E.seen[viewer] || (E.seen[viewer] = {}))[k] = v
+  }
+  const shopItem = (id, it) => {
+    const ok = ["image", "cost", "currency", "customTitle", "description", "buyButtonText", "canBuy", "isSelected", "sortPriority", "redDot", "userInput"]
+    for (const k in it) if (!ok.includes(k)) bad("shop item key " + k)
+    icon(it.image)
+    for (const k of ["customTitle", "description", "buyButtonText"]) text(id, it[k], "shop." + k)
+    if (it.cost !== undefined) { n(it.cost, "cost"); if (needP(id).cur[it.currency] === undefined) bad("unknown currency") }
+    const u = it.userInput
+    if (u) {
+      if (!["text", "dropdown", "player"].includes(u.type)) bad("userInput type")
+      if (u.type === "dropdown") { if (!u.dropdownOptions.length) bad("empty dropdown"); u.dropdownOptions.forEach((o) => text(id, o, "dropdown")); if (new Set(u.dropdownOptions).size !== u.dropdownOptions.length) bad("duplicate dropdown options " + u.dropdownOptions) }
+    }
+  }
+  const setOpt = (id, k, v) => {
+    const p = needP(id)
+    if (!OPTS.has(k)) bad("unknown client option " + k)
+    if (["RightInfoText", "middleTextLower", "middleTextUpper"].includes(k)) text(id, v, k)
+    if (k === "music" && v !== null && !MUSIC.has(v)) bad("unknown music " + v)
+    if (/Colour(Override)?$/.test(k) && v !== null && !/^#[0-9a-f]{6}$/.test(v)) bad("bad colour " + k)
+    if (k === "cameraTint" && v !== null && (v.length !== 4 || v.some((c) => c < 0 || c > 1))) bad("bad tint")
+    if (k === "customButtons") for (const b of v) { icon(b.icon); text(id, b.description, "button"); if (!/^Key[A-Z]$/.test(b.keycode)) bad("keycode") }
+    if (k === "lobbyLeaderboardInfo") for (const c in v) { text(id, v[c].displayName, "lb"); n(v[c].sortPriority, "lb") }
+    p.opt[k] = v
+  }
+  const impl = {
+    now: () => w.now, log: (m) => { w.logs.push(String(m)) },
+    isNearInterrupt: () => w.calls > w.budget,
+    getPlayerIds: () => Object.keys(w.players), getPlayerDbId: (id) => needP(id).db, getEntityName: (id) => needP(id).name,
+    getPosition: (id) => (w.players[id] ? w.players[id].pos.slice() : w.meshes[id] ? w.meshes[id].pos.slice() : bad("getPosition " + id)),
+    setPosition: (id, x, y, z) => { [x, y, z].forEach((q) => n(q, "setPosition")); const e = isEnt(id) || bad("setPosition on unknown " + id); e.pos = [x, y, z] },
+    setVelocity: (id, x, y, z) => { needP(id); [x, y, z].forEach((q) => n(q, "vel")) },
+    setCameraDirection: (id, d) => { needP(id).look = d; v3(d, "look") },
+    getPlayerDbValue: (id, k) => { needP(id); if (w.failDb) throw new Error("db down"); const v = (w.db[w.players[id].db] || {})[k]; return v === undefined ? null : v },
+    setPlayerDbValue: (id, k, v) => { needP(id); if (w.failDb) throw new Error("db down"); if (typeof v !== "string" && typeof v !== "number") bad("db value type " + k); if (typeof v === "number") n(v, k); if (String(v).length > 1500) bad("db value too long " + k + " " + v.length); (w.db[w.players[id].db] || (w.db[w.players[id].db] = {}))[k] = v },
+    getLobbyDbValue: (k) => { if (w.failDb) throw new Error("db down"); return w.lobby[k] === undefined ? null : w.lobby[k] },
+    setLobbyDbValue: (k, v) => { if (typeof v !== "string") bad("lobby value"); if (v.length > 2500) bad("lobby value too long " + k); w.lobby[k] = v },
+    deleteLobbyDbValue: (k) => { delete w.lobby[k] },
+    getBlock: (x, y, z) => { [x, y, z].forEach((q) => int(q, "getBlock")); if (!isLoaded(x, y, z)) { const c = chunk(x, y, z); if (!w.pending.has(c)) w.pending.set(c, w.tickNo + 4); return "Unloaded" } return w.blocks.get(x + "," + y + "," + z) || "Air" },
+    isBlockInLoadedChunk: (x, y, z) => isLoaded(x, y, z),
+    setBlock: (x, y, z, b) => { [x, y, z].forEach((q) => int(q, "setBlock")); block(b); if (!isLoaded(x, y, z)) throw new Error("chunk not loaded"); w.put(x, y, z, b) },
+    setBlockRect: (a, b, name) => {
+      v3(a, "rect"); v3(b, "rect"); block(name)
+      for (let i = 0; i < 3; i++) { int(a[i], "rect"); int(b[i], "rect"); if (a[i] > b[i]) bad("rect not ordered") }
+      if (w.onRect) w.onRect(a, b, name)
+      for (let x = a[0]; x <= b[0]; x++) for (let y = a[1]; y <= b[1]; y++) for (let z = a[2]; z <= b[2]; z++) { if (!isLoaded(x, y, z)) throw new Error("chunk not loaded"); w.put(x, y, z, name) }
+    },
+    attemptCreateMeshEntity: (type, o, name) => {
+      const need = { Box: ["width", "height", "depth"], BloxdBlock: ["blockName", "size"], Person: [] }[type] || bad("mesh type " + type)
+      const allow = need.concat(["hideDist", "autoRotate", "diffuseColor", "emissiveColor", "textures", "pose", "size"])
+      for (const k of need) if (o[k] === undefined) bad("mesh opt missing " + k)
+      for (const k in o) if (!allow.includes(k)) bad("mesh opt " + k)
+      if (o.blockName) block(o.blockName)
+      if (o.textures && !SKINS.has(o.textures.head)) bad("skin " + o.textures.head)
+      for (const k of ["diffuseColor", "emissiveColor"]) if (o[k] !== undefined && (o[k].length !== 3 || o[k].some((c) => c < 0 || c > 255))) bad("mesh colour")
+      if (name !== undefined) text(null, name, "meshName")
+      if (Object.keys(w.meshes).length >= w.maxMesh) return null
+      const id = "m" + w.nextId++
+      w.meshes[id] = { type, o, name, pos: [0, 0, 0], seen: {} }
+      return id
+    },
+    deleteMeshEntity: (id) => { if (!w.meshes[id]) bad("delete unknown mesh " + id); delete w.meshes[id]; return true },
+    getEntitiesInRect: (a, b) => Object.keys(w.meshes).concat(Object.keys(w.players)).filter((e) => isEnt(e).pos.every((q, i) => q >= a[i] && q <= b[i])),
+    setTargetedPlayerSettingForEveryone: (e, k, v, inc) => { if (typeof inc !== "boolean") bad("includeNewJoiners"); for (const id in w.players) eSet(id, e, k, v); if (inc) isEnt(e).def = Object.assign(isEnt(e).def || {}, { [k]: v }) },
+    setOtherEntitySetting: (id, e, k, v) => { needP(id); eSet(id, e, k, v) },
+    setOtherEntitySettings: (id, e, o) => { needP(id); for (const k in o) eSet(id, e, k, o[k]) },
+    setClientOption: setOpt, setClientOptions: (id, o) => { for (const k in o) setOpt(id, k, o[k]) },
+    getClientOption: (id, k) => { if (!OPTS.has(k)) bad("option " + k); return needP(id).opt[k] },
+    sendMessage: (id, t, s) => { needP(id); log(id, text(id, t, "chat")); if (s && s.color && !/^#[0-9A-Fa-f]{6}$/.test(s.color)) bad("message colour " + s.color) },
+    queueMiddleTextUpper: (id, t, ms) => { needP(id); text(id, t, "middle"); n(ms, "ms") },
+    sendFlyingMiddleMessage: (id, t, d, ms) => { needP(id); text(id, t, "fly"); n(d, "dist"); n(ms, "life") },
+    playSound: (id, s, v, r) => { needP(id); if (!SOUNDS.has(s)) bad("unknown sound " + s); n(v, "vol"); n(r, "rate"); if (v > 1 || v < 0 || r <= 0) bad("sound range " + s) },
+    shakePlayerCamera: (id, i, ms) => { needP(id); if (!(i >= 0 && i <= 1)) bad("shake"); n(ms, "ms") },
+    applyEffect: (id, e, ms, info) => { needP(id); if (e !== "Slowness" || !info) bad("effect") },
+    setDirectionArrow: (id, a, pos, t) => { needP(id).arrows[a] = pos; v3(pos, "arrow"); text(id, t, "arrow") },
+    clearDirectionArrow: (id, a) => { delete needP(id).arrows[a] },
+    addQTE: (id, q) => {
+      const p = needP(id), keys = { progressBar: ["progressStartValue", "progressDecreasePerTick", "progressPerClick", "canFail", "description", "clickIcon", "scale", "rotation"], rhythmClick: ["requiredSuccesses", "shrinkDurationMs", "toleranceFraction", "maxMisses", "label", "icon"], precisionBar: ["speed", "successZoneSize", "label", "icon", "scale", "rotation"] }[q.type] || bad("qte type")
+      for (const k in q.parameters) if (!keys.includes(k)) bad("qte param " + k)
+      for (const k of keys) if (q.parameters[k] === undefined) bad("qte param missing " + k)
+      text(id, q.parameters.label || q.parameters.description, "qte")
+      if (q.type === "precisionBar" && !(q.parameters.successZoneSize > 0 && q.parameters.successZoneSize < 1)) bad("zone")
+      const qid = "q" + w.nextId++
+      p.qte = { id: qid, type: q.type, p: q.parameters }
+      return qid
+    },
+    deleteQTE: (id, q) => { const p = needP(id); if (p.qte && p.qte.id === q) p.qte = null },
+    addUiRequest: (id, o, ms) => { const p = needP(id); if (o.type !== "standard") bad("ui type"); text(id, o.title, "ui"); n(ms, "ms"); const r = "u" + w.nextId++; p.ui[r] = o.title; return r },
+    deleteUiRequest: (id, r) => { delete needP(id).ui[r] },
+    setCurrency: (id, k, o) => { n(o.amount, "amount"); icon(o.icon); needP(id).cur[k] = o.amount },
+    setCurrencyAmount: (id, k, a) => { if (needP(id).cur[k] === undefined) throw new Error("no currency"); n(a, "amount"); if (a < 0) bad("negative currency"); w.players[id].cur[k] = a },
+    createShopItemForPlayer: (id, c, k, it) => { const p = needP(id); shopItem(id, it); (p.shop[c] || (p.shop[c] = {}))[k] = JSON.parse(JSON.stringify(it)); it.mutated = 1; if (Object.keys(p.shop).length > 12) bad("too many categories") },
+    resetShopItemForPlayer: (id, c, k) => { const s = needP(id).shop[c]; if (!s || !s[k]) bad("reset missing item " + c + "." + k); delete s[k] },
+    configureShopCategoryForPlayer: (id, c, o) => { const p = needP(id); if (!p.shop[c]) bad("configure missing category " + c); text(id, o.customTitle, "category"); p.cats[c] = o },
+    openShop: (id, toggle, cat) => { const p = needP(id); if (cat && !p.shop[cat]) bad("open missing category " + cat); const was = p.open; p.open = toggle ? !p.open : true; if (cat) p.cat = cat; if (p.open !== was) w.later.push(() => w.cb("onPlayerToggledShopMenu", id, p.open)) },
+    setMaxPlayers: (a, b) => { int(a, "max"); int(b, "max") }
+  }
+  w.later = []
+  w.put = (x, y, z, b) => { const k = x + "," + y + "," + z; if (b === "Air") w.blocks.delete(k); else w.blocks.set(k, b) }
+  w.api = new Proxy({}, {
+    get: (_, k) => {
+      if (k === "ownerDbId") return w.ownerDbId
+      if (k !== "log" && !F.api[k]) return () => bad("API method does not exist: " + String(k))
+      const f = impl[k]
+      if (!f) return () => bad("mock has no " + String(k))
+      return (...a) => { w.calls++; if (w.chaos && k !== "log" && w.random() < w.chaos) throw new Error("chaos"); if (k !== "log" && a.length > F.api[k].length) bad("too many args for " + k); return f(...a) }
+    }
+  })
+  w.boot = (seed = 1) => {
+    let s = seed
+    const M = {}
+    for (const k of Object.getOwnPropertyNames(Math)) M[k] = Math[k]
+    M.random = () => { s = (s + 0x6D2B79F5) | 0; let x = Math.imul(s ^ (s >>> 15), 1 | s); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296 }
+    w.random = M.random
+    w.ctx = vm.createContext({ api: w.api, Math: M })
+    const src = fs.readFileSync(path.join(__dirname, "..", "index.js"), "utf8")
+    vm.runInContext(src + "\n;globalThis.__g = { CFG, P, rooms, W, AG, meshSet, MAZE, SLOTS, ITEMS, GENRES, RARES, AWARDS, FLAG, inter, stepPos, mazeCell, roomRel, trendAt, makeVideo, publish, gear, cantPlace, zoneSize, placeItem, plan, SHOP, videoLines, flush, abs, mid, footprint, priceOf, cleanName, agencyTop, agSum }", w.ctx, { filename: "index.js" })
+    w.g = w.ctx.__g
+    w.langOf = (id) => (w.g.P[id] ? w.g.P[id].lang : null)
+    for (const k of Object.keys(w.ctx)) if (/^(on[A-Z]|tick$|doPer)/.test(k) && k !== "tick" && !F.callbacks.includes(k)) w.violations.push("unknown callback " + k)
+  }
+  w.cb = (name, ...a) => { const f = w.ctx[name]; return f ? f(...a) : undefined }
+  w.tick = (times = 1) => {
+    for (let i = 0; i < times; i++) {
+      w.now += 50; w.tickNo++; w.calls = 0
+      for (const [c, t] of w.pending) if (t <= w.tickNo) { w.loaded.add(c); w.pending.delete(c) }
+      w.cb("tick", 50)
+      const l = w.later; w.later = []; l.forEach((f) => f())
+      if (w.auto) for (const id in w.players) { const p = w.players[id]; if (p.qte && w.tickNo % 4 === 0) { const q = p.qte, r = w.auto(q, id); if (r === null) continue; p.qte = null; w.cb("onPlayerFinishQTE", id, q.id, r) } }
+    }
+  }
+  w.sec = (s) => w.tick(Math.round(s * 20))
+  w.join = (name, o = {}) => {
+    const id = "p" + w.nextId++
+    w.players[id] = { id, name, db: o.db || "db_" + name, pos: o.pos || [0.5, 1, 0.5], opt: { canEditCode: false }, cur: {}, shop: {}, cats: {}, ui: {}, arrows: {}, seen: {}, open: false, qte: null }
+    for (const m in w.meshes) if (w.meshes[m].def) w.meshes[m].seen[id] = Object.assign({}, w.meshes[m].def)
+    w.cb("onPlayerJoin", id, false)
+    return id
+  }
+  w.leave = (id) => { w.cb("onPlayerLeave", id, false); delete w.players[id] }
+  w.chat = (id, m) => w.cb("onPlayerChat", id, m, "global")
+  w.buy = (id, c, k, input) => {
+    const p = w.players[id], it = p.shop[c] && p.shop[c][k]
+    if (!it) throw new Error("no shop item " + c + "." + k)
+    if (it.canBuy === false) return "cannot"
+    if (it.cost) { if (p.cur[it.currency] < it.cost) return "poor"; p.cur[it.currency] -= it.cost }
+    if (it.userInput && it.userInput.type === "dropdown" && input === undefined) input = it.userInput.dropdownOptions[0]
+    w.cb("onPlayerBoughtShopItem", id, c, k, it, input)
+    return "ok"
+  }
+  /* 近くにあるメッシュを操作する。実際の操作距離に近い 5 ブロック以内だけ許可 */
+  w.use = (id, test, key = "onPlayerAltAction") => {
+    const p = w.players[id]
+    const e = Object.keys(w.g.inter).find((k) => test(w.g.inter[k]) && Math.hypot(...w.meshes[k].pos.map((q, i) => q - p.pos[i])) < 5)
+    if (!e) return false
+    if (key === "onPlayerAltAction") w.cb(key, id, undefined, undefined, undefined, "Air", e)
+    else w.cb(key, id, false, undefined, undefined, undefined, "Air", e)
+    return true
+  }
+  w.at = (id, rel, dy = 0) => { const m = w.g.mid(rel); w.players[id].pos = [m[0], m[1] + dy, m[2]] }
+  w.last = (id, re) => (w.msgs[id] || []).slice().reverse().find((m) => re.test(m))
+  return w
+}
+module.exports = { makeWorld, EMOJI, JP, BLOCKS }
