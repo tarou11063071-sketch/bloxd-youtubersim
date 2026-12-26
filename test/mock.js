@@ -75,7 +75,7 @@ function makeWorld(opts = {}) {
     if (k === "blockReach" && !(n(v, "reach") >= 0 && v <= 20)) bad("blockReach")
     if (k === "dialogue" && v !== null) { for (const q in v) if (!["line", "speakerName", "voice", "animateIn"].includes(q)) bad("dialogue key " + q); text(id, v.line, "dialogue"); text(id, v.speakerName, "dialogue"); if (!["soft", "regular", "dark", "high-pitched", "gruff", "lively", "posh", "mechanical"].includes(v.voice)) bad("voice") }
     if (k === "groundArrowPath" && v !== null) { v3(v.target, "path"); if (!/^#[0-9a-f]{6}$/.test(v.colour)) bad("path colour") }
-    if (k === "customButtons") for (const b of v) { icon(b.icon); text(id, b.description, "button"); if (!/^Key[A-Z]$/.test(b.keycode)) bad("keycode") }
+    if (k === "customButtons") for (const b of v) { icon(b.icon); text(id, b.description, "button"); if (!/^Key[THJKLUYX]$/.test(b.keycode)) bad("keycode " + b.keycode + " は本体の操作と重なる") } if (k === "customButtons" && new Set(v.map((b) => b.keycode)).size !== v.length) bad("keycode が重複")
     if (k === "lobbyLeaderboardInfo") for (const c in v) { text(id, v[c].displayName, "lb"); n(v[c].sortPriority, "lb") }
     p.opt[k] = v
   }
@@ -178,7 +178,7 @@ function makeWorld(opts = {}) {
     w.random = M.random
     w.ctx = vm.createContext({ api: w.api, Math: M })
     const src = fs.readFileSync(path.join(__dirname, "..", "index.js"), "utf8")
-    vm.runInContext(src + "\n;globalThis.__g = { CFG, P, rooms, W, AG, meshSet, MAZE, SLOTS, ITEMS, GENRES, RARES, AWARDS, FLAG, inter, stepPos, mazeCell, roomRel, trendAt, PLAY, SPOTS, GAMES, PRODUCTS, PAGES, VTABS, FEATS, DAILY, WEEKLY, RANKS, dailyOf, weeklyOf, dayOf, mastery, goalMul, colCount, featCount, count, tutGoal, newGoals, uiPad, vStat, vTitle, hotGame, saleGame, gamePrice, fatigue, homeFx, startHome, homeBlock, matList, deskShow, openDesk, closeDesk, matRow, xList, PARTS, THUMBS, pcModel, pcView, padPos, AREA, makeVideo, publish, gear, cantPlace, zoneSize, placeItem, plan, SHOP, videoLines, flush, abs, mid, footprint, priceOf, cleanName, agencyTop, agSum }", w.ctx, { filename: "index.js" })
+    vm.runInContext(src + "\n;globalThis.__g = { CFG, P, rooms, W, AG, meshSet, MAZE, SLOTS, ITEMS, GENRES, RARES, AWARDS, FLAG, inter, stepPos, mazeCell, roomRel, trendAt, PLAY, SPOTS, GAMES, PRODUCTS, PAGES, VTABS, FEATS, DAILY, WEEKLY, RANKS, dailyOf, weeklyOf, dayOf, mastery, goalMul, colCount, featCount, count, tutGoal, tutShow, newGoals, uiPad, vStat, vTitle, hotGame, saleGame, gamePrice, fatigue, homeFx, startHome, homeBlock, matList, deskShow, openDesk, closeDesk, matRow, xList, PARTS, THUMBS, pcModel, pcView, padPos, AREA, makeVideo, publish, gear, cantPlace, zoneSize, placeItem, plan, SHOP, videoLines, flush, abs, mid, footprint, priceOf, cleanName, agencyTop, agSum }", w.ctx, { filename: "index.js" })
     w.g = w.ctx.__g
     w.langOf = (id) => (w.g.P[id] ? w.g.P[id].lang : null)
     for (const k of Object.keys(w.ctx)) if (/^(on[A-Z]|tick$|doPer)/.test(k) && k !== "tick" && !F.callbacks.includes(k)) w.violations.push("unknown callback " + k)

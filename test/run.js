@@ -379,7 +379,7 @@ test("画面は本人だけに見え、文字とボタンの位置がそろい�
   }
   clean(w)
 })
-test("I/K/L/J/H のキーだけでも全部操作でき、長押しで連打にならず、他の人は押せない", () => {
+test("U/K/L/J/H のキーだけでも全部操作でき、長押しで連打にならず、他の人は押せない", () => {
   const { w, a, g } = town(); const b = player(w, "Bob"), p = g.P[b], key = (k) => { w.tick(3); w.cb("onPlayerPressedButton", b, "pc_" + k) }; w.sit(b); key("down"); key("down"); assert.strictEqual(p.desk.sel, 2); key("up"); assert.strictEqual(p.desk.sel, 1); key("down"); key("ok"); assert.strictEqual(p.desk.page, "games"); for (let i = 0; i < 8; i++) key("down"); assert.strictEqual(p.desk.off, 7); key("ok"); assert.strictEqual(p.desk.arg, 9); key("back"); assert.strictEqual(p.desk.page, "games"); assert.strictEqual(p.desk.sel, 8); key("back"); assert.strictEqual(p.desk.page, "home")
   const row = p.desk.ui.find((x) => x.k === "row" && x.i === 2); w.tick(10); for (let i = 0; i < 20; i++) { w.cb("onPlayerAltAction", b, undefined, undefined, undefined, "Air", row.e); w.tick(2) } assert.strictEqual(p.desk.page, "games", "押しっぱなしで先へ進まない"); assert.strictEqual(p.desk.stack.length, 1)
   w.tick(10); const d = JSON.stringify([p.desk.page, p.desk.sel]); w.cb("onPlayerAltAction", a, undefined, undefined, undefined, "Air", row.e); assert.strictEqual(JSON.stringify([p.desk.page, p.desk.sel]), d); assert(w.last(a, /他の人のPC/)); key("exit"); assert(!p.desk); w.cb("onPlayerPressedButton", b, "pc_ok"); clean(w)
@@ -466,17 +466,24 @@ test("一覧は新しい順・視聴・収益・登録者で並べ替えられ�
 console.log("== チュートリアル ==")
 /* 画面の上の「今やること」と、光っているボタンだけを見て進める人 */
 function follow(w, g, b, lang) {
-  const p = g.P[b], W = w.players[b], seen = [], top = () => W.opt.middleTextTop && W.opt.middleTextTop.map((q) => q.str).join("")
+  let small = 99; const p = g.P[b], W = w.players[b], seen = [], top = () => W.opt.middleTextTop && W.opt.middleTextTop.map((q) => q.str).join("")
   w.auto = () => true
-  for (let i = 0; i < 400 && p.misc.tut !== 4; i++) {
+  for (let i = 0; i < 900 && p.misc.tut !== 4; i++) {
     w.sec(1)
     const m = top(); if (!m) continue
     if (seen[seen.length - 1] !== m) seen.push(m)
     const G = g.tutGoal(p); if (!G) continue
-    if (G.pc) { assert(W.opt.groundArrowPath && W.arrows.tut, "矢印がない"); W.pos = W.opt.groundArrowPath.target.slice(); assert(w.use(b, (q) => q.k === "pc" && q.r === p.room), "矢印の先からPCに届かない"); continue }
+    if (G.to) { assert(W.opt.groundArrowPath && W.arrows.tut, "矢印がない " + m); W.pos = W.opt.groundArrowPath.target.slice(); assert(w.use(b, (q) => (/筐体|cabinet/.test(m) ? q.k === "gm" : q.k === "pc" && q.r === p.room)), "矢印の先から届かない"); continue }
     assert(!W.opt.groundArrowPath && !W.arrows.tut, "矢印が残っている " + m)
     if (p.desk && G.hl) {
       assert(W.opt.dialogue == null, "会話の欄が画面に重なる")
+      const tip = G.tip || []; if (tip.length) {
+        const D = p.desk, T = w.textRect(b, D.text.e), L = w.lines(b, D.text.e), B = w.boxRect(b, D.page === "home" ? D.all[1] : D.fix.win.e), bar = w.boxRect(b, D.all[2]), z = parseFloat(L[0][0].style.fontSize), raw = L.map((l) => l.map((q) => q.str || "").join("")).join("").replace(/\s/g, "")
+        assert(T[0] > B[0] && T[1] < B[1] && T[2] > Math.max(B[2], bar[3]) && T[3] < B[3], D.page + " 説明がはみ出す " + T + " / " + B); assert(z >= 34, D.page + " 説明の文字が小さい " + z); for (const q of tip) assert(raw.includes(q[lang === "jp" ? 0 : 1].replace(/\s/g, "")), "説明が出ていない " + q)
+        for (const x of D.ui) if (w.meshes[x.e].seen[b].canSee !== false) { const R = w.boxRect(b, x.e); assert(T[1] < R[0] || T[0] > R[1] || T[3] < R[2] || T[2] > R[3], D.page + " 説明がボタンに重なる") }
+        if (D.page === "video" && D.arg.k === 1) assert(/クリック率\d|Clickrate\d/i.test(raw), "説明の下に数字がない " + raw)
+        small = Math.min(small, z)
+      }
       const D = p.desk, lit = (x) => w.meshes[x.e].o.emissiveColor.join() === "226,150,0"; let x = null
       for (let k = 0; k < 60 && !x; k++) { w.tick(1); x = D.ui.find(lit) }
       assert(x, "光るボタンがない: " + m); w.press(b, x); continue
@@ -486,21 +493,21 @@ function follow(w, g, b, lang) {
     else if (/観葉植物|House plant/.test(m)) { const k = Object.keys(W.shop.furn).find((k) => /観葉植物|House plant/.test(JSON.stringify(W.shop.furn[k]))); assert.strictEqual(w.buy(b, "furn", k), "ok", "最初のコインで買えない") }
     else if (/配置|Place/.test(m)) assert.strictEqual(w.buy(b, "place", "i1"), "ok")
   }
-  w.auto = null
+  w.auto = null; seen.small = small
   return seen
 }
-test("書いてある通りに進めるだけで、日本語でも英語でも6つの手順が最後まで終わる", () => {
+test("書いてある通りに進めるだけで、日本語でも英語でも11の手順が最後まで終わる", () => {
   for (const lang of ["jp", "en"]) {
     const { w, g } = town(); const b = player(w, "New", lang), p = g.P[b]; assert.strictEqual(p.misc.tut, 0); const t0 = w.now, S = follow(w, g, b, lang)
-    assert.strictEqual(p.misc.tut, 4, "途中で止まった: " + S.slice(-3).join(" | ")); for (let i = 1; i <= 6; i++) assert(S.some((m) => m.includes(i + "/6")), "手順 " + i + " が出ない " + S.join(" | "))
-    assert(p.videos >= 1 && p.items.length === 2 && p.items[1].u != null); assert(w.last(b, /チュートリアル完了|Tutorial complete/)); w.sec(14); assert.strictEqual(w.players[b].opt.middleTextTop, ""); assert.strictEqual(w.players[b].opt.dialogue, null); assert(!w.players[b].opt.customButtons.some((q) => q.id === "skip"))
-    console.log("      " + lang + " " + S.length + " 段階、約 " + Math.round((w.now - t0) / 1000) + " 秒"); if (lang === "jp") S.forEach((m) => console.log("        " + m))
-    const c = p.coins; w.chat(b, "!tutorial"); w.sec(1); assert.strictEqual(p.misc.tut, 0); assert(/1\/6/.test(JSON.stringify(w.players[b].opt.middleTextTop))); follow(w, g, b, lang); assert.strictEqual(p.misc.tut, 4); void c; assert(!(w.msgs[b].filter((m) => /ごほうび|Step 1 done/.test(m)).length > 6), "2回目はごほうびなし"); clean(w)
+    assert.strictEqual(p.misc.tut, 4, "途中で止まった: " + S.slice(-3).join(" | ")); for (let i = 1; i <= 11; i++) assert(S.some((m) => m.includes(" " + i + "/11")), "手順 " + i + " が出ない " + S.join(" | "))
+    assert(p.videos === 2 && p.vids[0].s === 0 && p.vids[1].s === 1 && p.vids[1].g === 3 && p.items.length === 2 && p.items[1].u != null); assert(w.last(b, /チュートリアル完了|Tutorial complete/)); w.sec(3); assert(/2|M/.test(w.players[b].opt.dialogue.line + "M")); w.sec(50); assert.strictEqual(w.players[b].opt.middleTextTop, ""); assert.strictEqual(w.players[b].opt.dialogue, null); assert(!w.players[b].opt.customButtons.some((q) => q.id === "skip"))
+    console.log("      " + lang + " " + S.length + " 段階、約 " + Math.round((w.now - t0) / 1000) + " 秒、説明の文字 " + S.small + "px 以上"); if (lang === "jp") S.forEach((m) => console.log("        " + m))
+    const c = p.coins; w.chat(b, "!tutorial"); w.sec(1); assert.strictEqual(p.misc.tut, 0); assert(/1\/11/.test(JSON.stringify(w.players[b].opt.middleTextTop))); follow(w, g, b, lang); assert.strictEqual(p.misc.tut, 4); void c; assert(!(w.msgs[b].filter((m) => /ごほうび|Step \d+ done/.test(m)).length > 11), "2回目はごほうびなし"); clean(w)
   }
 })
 test("途中で寄り道しても案内が付いてくる。2回押しで終了でき、以前からの人には出ない", () => {
   const { w, g } = town(); const b = player(w, "Bob"), p = g.P[b], W = w.players[b], top = () => W.opt.middleTextTop && W.opt.middleTextTop.map((q) => q.str).join("")
-  assert(/矢印の先/.test(top()), top()); w.sec(3); assert(/マネージャー/.test(W.opt.dialogue.line)); w.chat(b, "!town"); w.sec(1); assert(/H キー/.test(top())); assert.strictEqual(W.opt.groundArrowPath, null); w.nav(b, /^ゲーム$/); w.sec(1); assert(/戻る/.test(top())); w.leave(b); w.tick(5)
+  assert(/矢印の先/.test(top()), top()); w.sec(3); assert(/マネージャー/.test(W.opt.dialogue.line)); const l0 = W.opt.dialogue.line; w.cb("onPlayerPressedButton", b, "next"); assert.notStrictEqual(W.opt.dialogue.line, l0, "Y で次の説明"); assert(/\[Y\]/.test(W.opt.dialogue.speakerName)); const l1 = W.opt.dialogue.line; w.sec(14); assert(!W.opt.dialogue || W.opt.dialogue.line !== l1, "待つと次へ進む"); w.chat(b, "!town"); w.sec(1); assert(/H キー/.test(top())); assert.strictEqual(W.opt.groundArrowPath, null); w.nav(b, /^ゲーム$/); w.sec(1); assert(/戻る/.test(top())); w.leave(b); w.tick(5)
   const c = w.join("Bob"); w.sec(2); assert.strictEqual(g.P[c].misc.tut, 0); assert(w.players[c].opt.middleTextTop.length); w.cb("onPlayerPressedButton", c, "skip"); assert.strictEqual(g.P[c].misc.tut, 0); w.cb("onPlayerPressedButton", c, "skip"); assert.strictEqual(g.P[c].misc.tut, 4); w.sec(1); assert.strictEqual(w.players[c].opt.middleTextTop, ""); assert.strictEqual(w.players[c].opt.groundArrowPath, null)
   w.db.db_Old = { ytsim_lang: "en", ytsim_coins: 5, ytsim_misc: JSON.stringify({ tut: 4 }) }; const d = w.join("Old"); w.sec(5); assert.strictEqual(w.players[d].opt.middleTextTop, ""); assert(!w.last(d, /Tutorial \d/)); assert(!w.players[d].opt.customButtons.some((q) => q.id === "skip")); clean(w)
 })
