@@ -45,7 +45,7 @@ function makeWorld(opts = {}) {
   const eSet = (viewer, eid, k, v) => {
     if (!isEnt(eid)) bad("setting on unknown entity " + eid)
     if (!ESET.has(k)) bad("unknown entity setting " + k)
-    if (k === "nameTagInfo") { text(viewer, v.content, "nameTag"); if (v.subtitle) text(viewer, v.subtitle, "nameTagSub") }
+    if (k === "nameTagInfo" && v !== null) { text(viewer, v.content, "nameTag"); if (v.subtitle) text(viewer, v.subtitle, "nameTagSub") }
     if (k === "multilineTextBox") text(viewer, v.content, "textBox")
     if (k === "interactionPrompt") text(viewer, v, "prompt")
     const E = isEnt(eid);
@@ -74,6 +74,18 @@ function makeWorld(opts = {}) {
     if (k === "lobbyLeaderboardInfo") for (const c in v) { text(id, v[c].displayName, "lb"); n(v[c].sortPriority, "lb") }
     p.opt[k] = v
   }
+  const meshOpts = (type, o) => {
+    const need = { Box: ["width", "height", "depth"], BloxdBlock: ["blockName", "size"], Person: [] }[type] || bad("mesh type " + type)
+    const allow = need.concat(["hideDist", "autoRotate"], { Box: ["diffuseColor", "emissiveColor", "texture"], BloxdBlock: [], Person: ["textures", "pose", "size"] }[type])
+    for (const k of need) if (o[k] === undefined) bad("mesh opt missing " + k)
+    for (const k in o) if (!allow.includes(k)) bad("mesh opt " + k)
+    for (const k of ["width", "height", "depth"]) if (o[k] !== undefined && !(n(o[k], k) > 0)) bad("mesh size " + k)
+    if (o.size !== undefined) (Array.isArray(o.size) ? (v3(o.size, "size"), o.size) : [o.size]).forEach((q) => { if (!(n(q, "size") > 0)) bad("mesh size") })
+    if (o.blockName) block(o.blockName)
+    if (o.texture) block(o.texture)
+    if (o.textures && !SKINS.has(o.textures.head)) bad("skin " + o.textures.head)
+    for (const k of ["diffuseColor", "emissiveColor"]) if (o[k] !== undefined && (o[k].length !== 3 || o[k].some((c) => !(c >= 0 && c <= 255)))) bad("mesh colour")
+  }
   const impl = {
     now: () => w.now, log: (m) => { w.logs.push(String(m)) },
     isNearInterrupt: () => w.calls > w.budget,
@@ -96,14 +108,9 @@ function makeWorld(opts = {}) {
       if (w.onRect) w.onRect(a, b, name)
       for (let x = a[0]; x <= b[0]; x++) for (let y = a[1]; y <= b[1]; y++) for (let z = a[2]; z <= b[2]; z++) { if (!isLoaded(x, y, z)) throw new Error("chunk not loaded"); w.put(x, y, z, name) }
     },
+    updateMeshEntity: (id, type, o) => { const m = w.meshes[id]; if (!m) bad("update unknown mesh " + id); if (m.type !== type) bad("mesh type changed"); meshOpts(type, o); m.o = o; m.updates = (m.updates || 0) + 1 },
     attemptCreateMeshEntity: (type, o, name) => {
-      const need = { Box: ["width", "height", "depth"], BloxdBlock: ["blockName", "size"], Person: [] }[type] || bad("mesh type " + type)
-      const allow = need.concat(["hideDist", "autoRotate", "diffuseColor", "emissiveColor", "textures", "pose", "size"])
-      for (const k of need) if (o[k] === undefined) bad("mesh opt missing " + k)
-      for (const k in o) if (!allow.includes(k)) bad("mesh opt " + k)
-      if (o.blockName) block(o.blockName)
-      if (o.textures && !SKINS.has(o.textures.head)) bad("skin " + o.textures.head)
-      for (const k of ["diffuseColor", "emissiveColor"]) if (o[k] !== undefined && (o[k].length !== 3 || o[k].some((c) => c < 0 || c > 255))) bad("mesh colour")
+      meshOpts(type, o)
       if (name !== undefined) text(null, name, "meshName")
       if (Object.keys(w.meshes).length >= w.maxMesh) return null
       const id = "m" + w.nextId++
@@ -126,7 +133,8 @@ function makeWorld(opts = {}) {
     setDirectionArrow: (id, a, pos, t) => { needP(id).arrows[a] = pos; v3(pos, "arrow"); text(id, t, "arrow") },
     clearDirectionArrow: (id, a) => { delete needP(id).arrows[a] },
     addQTE: (id, q) => {
-      const p = needP(id), keys = { progressBar: ["progressStartValue", "progressDecreasePerTick", "progressPerClick", "canFail", "description", "clickIcon", "scale", "rotation"], rhythmClick: ["requiredSuccesses", "shrinkDurationMs", "toleranceFraction", "maxMisses", "label", "icon"], precisionBar: ["speed", "successZoneSize", "label", "icon", "scale", "rotation"] }[q.type] || bad("qte type")
+      const p = needP(id), keys = { progressBar: ["progressStartValue", "progressDecreasePerTick", "progressPerClick", "canFail", "description", "clickIcon", "scale", "rotation"], rhythmClick: ["requiredSuccesses", "shrinkDurationMs", "toleranceFraction", "maxMisses", "label", "icon"], precisionBar: ["speed", "successZoneSize", "label", "icon", "scale", "rotation"],
+        timedClick: ["timeWindow", "icon", "label", "showTimer", "scale", "rotation", "breatheCenter"], gravityBar: ["progressStartValue", "catchZoneSize", "moverSpeed", "moverErraticness", "gravity", "riseSpeed", "progressGainPerSecond", "progressDrainPerSecond", "canFail", "description", "icon"] }[q.type] || bad("qte type")
       for (const k in q.parameters) if (!keys.includes(k)) bad("qte param " + k)
       for (const k of keys) if (q.parameters[k] === undefined) bad("qte param missing " + k)
       text(id, q.parameters.label || q.parameters.description, "qte")
@@ -165,7 +173,7 @@ function makeWorld(opts = {}) {
     w.random = M.random
     w.ctx = vm.createContext({ api: w.api, Math: M })
     const src = fs.readFileSync(path.join(__dirname, "..", "index.js"), "utf8")
-    vm.runInContext(src + "\n;globalThis.__g = { CFG, P, rooms, W, AG, meshSet, MAZE, SLOTS, ITEMS, GENRES, RARES, AWARDS, FLAG, inter, stepPos, mazeCell, roomRel, trendAt, makeVideo, publish, gear, cantPlace, zoneSize, placeItem, plan, SHOP, videoLines, flush, abs, mid, footprint, priceOf, cleanName, agencyTop, agSum }", w.ctx, { filename: "index.js" })
+    vm.runInContext(src + "\n;globalThis.__g = { CFG, P, rooms, W, AG, meshSet, MAZE, SLOTS, ITEMS, GENRES, RARES, AWARDS, FLAG, inter, stepPos, mazeCell, roomRel, trendAt, PLAY, PARTS, THUMBS, pcModel, pcView, padPos, AREA, makeVideo, publish, gear, cantPlace, zoneSize, placeItem, plan, SHOP, videoLines, flush, abs, mid, footprint, priceOf, cleanName, agencyTop, agSum }", w.ctx, { filename: "index.js" })
     w.g = w.ctx.__g
     w.langOf = (id) => (w.g.P[id] ? w.g.P[id].lang : null)
     for (const k of Object.keys(w.ctx)) if (/^(on[A-Z]|tick$|doPer)/.test(k) && k !== "tick" && !F.callbacks.includes(k)) w.violations.push("unknown callback " + k)

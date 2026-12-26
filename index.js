@@ -27,8 +27,8 @@ const CFG = {
   videosPerKey: 6,        /* DBの1キーに入れる動画の本数 */
 
   mesh: {
-    max: 360,             /* エンジン上限400に対する自主上限 */
-    perRoom: 26,
+    max: 385,             /* エンジン上限400に対する自主上限 */
+    perRoom: 32,
     originAtBottom: false /* 家具のメッシュが半分浮いて見える場合だけ true にする */
   },
   build: { perTick: 6 },
@@ -78,18 +78,42 @@ const CFG = {
     gaming: {
       tp: [15, 1, -38], look: [1, 0, 0], sign: [15, 1, -33],
       cabinets: [20, 25, 30, 35], cabZ: -47
+    },
+    travel: {
+      tp: [-13, 1, -68], look: [-1, 0, 0], sign: [-14, 1, -63],
+      rod: [-37, 1, -68]
+    },
+    music: {
+      tp: [14, 1, -66], look: [1, 0, 0], sign: [15, 1, -61],
+      start: [19, 1, -66], pad: [25, -77], steps: 10
+    },
+    sports: {
+      tp: [-13, 1, -96], look: [-1, 0, 0], sign: [-14, 1, -91],
+      start: [-15, 1, -99], limitSec: 90, medals: [20, 27, 38],     /* 1周の秒数: 金 / 銀 / 銅 */
+      gates: [[-17, 1, -96], [-17, 1, -107], [-39, 1, -107], [-39, 1, -85], [-17, 1, -85], [-17, 1, -95]]
+    },
+    science: {
+      tp: [15, 1, -96], look: [1, 0, 0], sign: [15, 1, -91],
+      start: [20, 1, -99], flaskX: [25, 27, 29, 31], flaskZ: -102, answerSec: 15
     }
   }
 }
 
 /* ============================ 固定データ ============================ */
+/* 4番の謝罪は保存済みデータとの互換のため番号を動かさない。撮影できるジャンルは PLAY */
 const GENRES = [
-  { k: "challenge", jp: "検証・チャレンジ", en: "Challenge", color: "#7CFC8A" },
-  { k: "cooking", jp: "料理・大食い", en: "Cooking", color: "#FFB347" },
-  { k: "horror", jp: "ホラー", en: "Horror", color: "#C58BFF" },
-  { k: "gaming", jp: "ゲーム実況", en: "Gaming", color: "#6EC6FF" },
-  { k: "apology", jp: "謝罪", en: "Apology", color: "#CCCCCC" }
+  { k: "challenge", jp: "検証・チャレンジ", en: "Challenge", color: "#7CFC8A", icon: "person-running", place: ["アスレチック広場", "Obby plaza"], how: ["受付で開始し、高いカメラほど高レア", "Start at the desk. Higher cameras are rarer"] },
+  { k: "cooking", jp: "料理・大食い", en: "Cooking", color: "#FFB347", icon: "Bread", place: ["レストラン", "Restaurant"], how: ["40秒で食材を集めて撮影台へ", "Collect food in 40s, then film"] },
+  { k: "horror", jp: "ホラー", en: "Horror", color: "#C58BFF", icon: "skull", place: ["お化け屋敷", "Haunted house"], how: ["迷路の奥で撮影して脱出", "Film deep in the maze and escape"] },
+  { k: "gaming", jp: "ゲーム実況", en: "Gaming", color: "#6EC6FF", icon: "gamepad", place: ["ゲームセンター", "Arcade"], how: ["筐体で3ステージ勝負", "Beat 3 stages at a cabinet"] },
+  { k: "apology", jp: "謝罪", en: "Apology", color: "#CCCCCC", icon: "comment-dots" },
+  { k: "travel", jp: "旅行・アウトドア", en: "Outdoor", color: "#5FE0D0", icon: "Moonfish", place: ["釣り桟橋", "Fishing pier"], how: ["桟橋の先で大物を釣り上げる", "Land a big fish at the end of the pier"] },
+  { k: "music", jp: "音楽・ダンス", en: "Music", color: "#FF9BD2", icon: "music", place: ["ライブステージ", "Live stage"], how: ["光るパネルを10回踏む", "Step on 10 glowing panels"] },
+  { k: "sports", jp: "スポーツ", en: "Sports", color: "#FF8A5C", icon: "gauge-high", place: ["陸上トラック", "Running track"], how: ["障害物を越えて1周、速いほど高レア", "One lap over hurdles. Faster is rarer"] },
+  { k: "science", jp: "科学・実験", en: "Science", color: "#B6F05A", icon: "Lime Glass", place: ["研究所", "Laboratory"], how: ["薬品の順番を覚えて調合", "Remember the order and mix"] }
 ]
+const APOLOGY = 4
+const PLAY = GENRES.map((_, i) => i).filter((i) => i !== APOLOGY)
 const RARES = [
   { n: "N", mul: 1.0, color: "#DDDDDD" },
   { n: "R", mul: 1.6, color: "#6EC6FF" },
@@ -110,8 +134,8 @@ const QUALS = [
   { n: "S", mul: 2.4, color: "#FFD700" }
 ]
 const STYLES = {
-  short: { jp: "ショート動画", en: "Short", view: 0.9, sub: 0.052, rpm: 0.4, viral: 0.07, vMin: 2.2, vMax: 3.6, cdMs: 12000 },
-  long: { jp: "長尺動画", en: "Long video", view: 1.0, sub: 0.028, rpm: 1.0, viral: 0.045, vMin: 4.0, vMax: 8.0, cdMs: 25000 }
+  short: { jp: "ショート動画", en: "Short", view: 0.9, sub: 0.052, rpm: 0.4, viral: 0.07, vMin: 2.2, vMax: 3.6, render: 5000, upload: 3000 },
+  long: { jp: "長尺動画", en: "Long video", view: 1.0, sub: 0.028, rpm: 1.0, viral: 0.045, vMin: 4.0, vMax: 8.0, render: 12000, upload: 6000 }
 }
 const STYLE_KEYS = ["short", "long", "apology"]
 const AWARDS = [
@@ -119,7 +143,7 @@ const AWARDS = [
   { bit: 2, at: 1000000, jp: "金の盾", en: "Gold Award", block: "Block of Gold", u: 6, color: "#FFD700" },
   { bit: 4, at: 10000000, jp: "ダイヤの盾", en: "Diamond Award", block: "Block of Diamond", u: 9, color: "#7DF9FF" }
 ]
-const FLAG = { trend: 1, collab: 2, agency: 4, sponsor: 8, viral: 16, flame: 32 }
+const FLAG = { trend: 1, collab: 2, agency: 4, sponsor: 8, viral: 16, flame: 32, flashy: 64, bait: 128 }
 
 const TITLES = [
   [["限界まで登ってみた", "I climbed until I dropped"], ["24時間チャレンジ", "24-hour challenge"], ["絶対に落ちてはいけない", "Do not fall challenge"],
@@ -130,7 +154,15 @@ const TITLES = [
    ["深夜3時の迷路", "The 3 AM maze"], ["叫んだら即終了", "Scream and it's over"]],
   [["神プレイ連発", "Nonstop insane plays"], ["初見でクリアできるか", "Can I beat it blind"], ["最高スコア更新", "New high score"],
    ["縛りプレイに挑戦", "Challenge run"], ["視聴者と対決", "Playing against viewers"]],
-  [["この度は申し訳ございませんでした", "I am truly sorry"]]
+  [["この度は申し訳ございませんでした", "I am truly sorry"]],
+  [["幻の魚を釣り上げた", "I caught a legendary fish"], ["無計画の一人旅", "Traveling with no plan"], ["海辺で一日サバイバル", "One day by the sea"],
+   ["絶景スポットを発見", "Found an amazing view"], ["釣れるまで帰れない", "Can't go home until I catch one"]],
+  [["踊ってみた", "Dance cover"], ["新曲を初披露", "My first new song"], ["一発撮りライブ", "One-take live"],
+   ["振り付け完全コピー", "Perfect choreography"], ["満員のステージに立った", "I played a packed stage"]],
+  [["自己ベスト更新", "New personal best"], ["プロに勝てるか検証", "Can I beat a pro"], ["全力ダッシュ対決", "All-out sprint"],
+   ["障害物走で大転倒", "Hurdle race disaster"], ["1日で足が速くなる方法", "Get faster in a day"]],
+  [["混ぜてはいけない実験", "Do not mix these"], ["巨大化実験の結果", "Giant growth experiment"], ["光る液体を作ってみた", "Making glowing liquid"],
+   ["家でできる科学実験", "Science you can do at home"], ["実験室が爆発した", "The lab exploded"]]
 ]
 const COMMENTS = {
   good: [["編集うますぎる", "The editing is so good"], ["何回も見てる", "Watched this many times"], ["登録しました", "Subscribed!"],
@@ -147,19 +179,44 @@ const CHATS = [["応援してます", "Keep it up"], ["初見です", "First tim
 /* ---- 機材・家具 ----
    pref = 「自動で置く」で先に試すスロット(0から数える)
    w = 横幅(奇数)  max = 所持上限  eff(lv) = 配置中の効果
-   parts: ["b", du, y, dv, ブロック名] / ["m", du, y中心, dv, 幅, 高さ, 奥行, 色, 発光色, "pc"なら操作対象] / ["f", du, dv, 床ブロック] */
+   parts: ["b", du, y, dv, ブロック名] / ["m", du, y中心, dv, 幅, 高さ, 奥行, 色かブロック名, 発光色, "pc" "screen" "led" "win" "task" は操作対象] / ["f", du, dv, 床ブロック] */
 const PC_PRICE = [0, 0, 1500, 12000, 90000, 600000]
 const PC_GLOW = [null, [90, 160, 255], [90, 255, 170], [255, 190, 70], [255, 90, 200], [255, 230, 120]]
 const PC_DESK = [null, "Maple Wood Planks", "Gray Concrete", "Black Concrete", "Purple Concrete", "Block of Quartz"]
+/* 本体ケースの表面。ブロックの模様をそのまま貼る */
+const PC_CASE = [null, "White Chalk", "Light Gray Concrete", "Black Concrete", "Obsidian", "Block of Quartz"]
+const PC_KEYS = [null, [226, 218, 196], [70, 72, 78], [28, 28, 34], [30, 26, 40], [235, 235, 240]]
+/* PCの立体モデル。Lvが上がると画面が広く、枠が細くなる。中心は机の中央、v+ が奥 */
+function pcModel(lv) {
+  const w = 0.98 + lv * 0.16, h = 0.62 + lv * 0.04, rim = 0.16 - lv * 0.022, y = 2.32 + h / 2, dark = lv === 1 ? [214, 204, 180] : [18, 18, 22]
+  return [
+    ["m", 0, 2.02, 0.28, 0.5, 0.04, 0.32, dark, null, "pc"],                                  /* 台座 */
+    ["m", 0, 2.2, 0.33, 0.1, 0.36, 0.06, dark, null, "pc"],                                   /* 支柱 */
+    ["m", 0, y, 0.26, w, h, 0.07, dark, null, "pc"],                                          /* 画面の枠 */
+    ["m", 0, y, 0.215, w - rim, h - rim, 0.03, [12, 12, 16], PC_GLOW[lv], "screen"],          /* 液晶 */
+    ["m", -0.05, 2.025, -0.2, 0.66, 0.05, 0.22, PC_KEYS[lv], lv >= 3 ? PC_GLOW[lv].map((c) => Math.round(c * 0.35)) : null, "pc"],     /* キーボード */
+    ["m", 0.45, 2.03, -0.2, 0.1, 0.06, 0.16, PC_KEYS[lv], null, "pc"],                        /* マウス */
+    ["m", 1.2, 2.43, 0.05, 0.36, 0.86, 0.76, PC_CASE[lv], null, "pc"],                        /* 本体ケース */
+    ["m", 1.2, 2.43, -0.34, lv >= 3 ? 0.24 : 0.05, lv >= 3 ? 0.7 : 0.05, 0.03, [30, 30, 36], PC_GLOW[lv], "led"],    /* 電源ランプ、Lv3からは光るファン */
+    ["m", 0, y + 0.03, 0.19, (w - rim) * 0.62, (h - rim) * 0.6, 0.02, [12, 12, 16], [4, 4, 6], "win"],     /* 画面の中のウィンドウ。書き出し中は進捗バーになる */
+    ["m", 0, y - (h - rim) / 2 + 0.03, 0.19, w - rim, 0.06, 0.02, [12, 12, 16], [4, 4, 6], "task"]          /* タスクバー */
+  ]
+}
+/* 内部パーツ。Lvは1-5で、PC本体のLv+1まで取り付けられる */
+const PART_PRICE = [0, 0, 800, 6000, 45000, 280000]
+const PARTS = {
+  cpu: { jp: "CPU", en: "CPU", img: "gauge-high", spec: ["2コア 2.4GHz", "4コア 3.4GHz", "8コア 4.2GHz", "16コア 5.0GHz", "24コア 5.8GHz"], v: [1, 0.8, 0.62, 0.48, 0.35] },
+  gpu: { jp: "GPU", en: "GPU", img: "image", spec: ["VRAM 1GB", "VRAM 4GB", "VRAM 8GB", "VRAM 16GB", "VRAM 32GB"], v: [0, 0.04, 0.09, 0.15, 0.22] },
+  ram: { jp: "メモリ", en: "RAM", img: "Lime Baked Clay", spec: ["8GB", "16GB", "32GB", "64GB", "128GB"], v: [0, 0.008, 0.016, 0.024, 0.032] },
+  ssd: { jp: "ストレージ", en: "Storage", img: "folder-image", spec: ["HDD 500GB", "SSD 500GB", "SSD 1TB", "SSD 2TB", "SSD 4TB"], v: [6, 4.5, 3, 2, 1] }
+}
+const THUMBS = [["シンプル", "Simple", "高評価が付きやすい", "Better likes"], ["派手", "Flashy", "バズ率 +2%、高評価は少なめ", "Viral +2%, fewer likes"],
+                ["釣りタイトル", "Clickbait", "再生数 +25%、低評価と炎上が増える", "Views +25%, more dislikes and backlash"]]
 const ITEMS = {
   pc: {
     cat: "gear", pref: [0], jp: "PC", en: "PC", img: "desktop", w: 3, max: 1, lvMax: 5, price: 0,
     eff: (lv) => ({ zone: [0, 0, 0.025, 0.05, 0.075, 0.11][lv], view: [0, 0, 0.12, 0.28, 0.5, 0.8][lv] }),
-    parts: (lv) => [
-      ["b", -1, 1, 0, PC_DESK[lv]], ["b", 0, 1, 0, PC_DESK[lv]], ["b", 1, 1, 0, PC_DESK[lv]],
-      ["m", 0, 2.45, 0.1, 1.1 + lv * 0.12, 0.72, 0.12, [20, 20, 26], PC_GLOW[lv], "pc"],
-      ["m", 1.05, 2.4, 0.1, 0.34, 0.8, 0.7, [25, 25, 30], null, "pc"]
-    ]
+    parts: (lv) => [["b", -1, 1, 0, PC_DESK[lv]], ["b", 0, 1, 0, PC_DESK[lv]], ["b", 1, 1, 0, PC_DESK[lv]]].concat(pcModel(lv))
   },
   camera: {
     cat: "gear", pref: [13, 14], jp: "カメラ", en: "Camera", img: "video", w: 1, max: 2, price: 800,
@@ -230,13 +287,15 @@ const SLOTS = [
   [8, 2, "入口の右脇", "beside door right"], [1, 1, "左手前の角", "front left corner"], [11, 1, "右手前の角", "front right corner"]
 ]
 const FOODS = ["Carrot Block", "Potato Block", "Beetroot Block", "Apple Block", "Bread Block", "Melon", "Pumpkin", "Corn Block", "Mango Block", "Cherry Block"]
-const MARK_BLOCK = "Block of Moonstone"   /* 街が建築済みかを見分ける目印 */
+const MARK_BLOCK = "Block of Emerald"     /* 街が建築済みかを見分ける目印。街の形を変えたらブロックも変える */
+const OLD_MARKS = ["Block of Moonstone"]  /* ロケ地4か所だった頃の街 */
+const AREA = { x: [-41, 41], y: [-1, 27], z: [-111, 39] }
 const MARK_POS = [0, -1, -8]
 const CUR = "ytcoins"
 
 /* ============================ 実行時の状態 ============================ */
 const P = {}                 /* playerId -> プレイヤー状態 */
-const rooms = CFG.rooms.map(() => ({ owner: null, dirty: true, cur: null, mesh: {} }))
+const rooms = CFG.rooms.map(() => ({ owner: null, dirty: true, cur: null, mesh: {}, lit: [] }))
 const meshSet = new Set()    /* 作成した全メッシュ。削除漏れ防止用 */
 const inter = {}             /* 操作できるメッシュ eid -> { k, ... } */
 const labels = {}            /* 看板 eid -> { title(p), sub(p), prompt(p), last{} } */
@@ -244,7 +303,7 @@ const boards = []            /* ランキング掲示板 */
 const timers = []
 const jobs = []
 const errSeen = {}
-const W = { n: 0, inited: false, ready: false, checked: false, trend: -1, build: null, food: [], roomSigns: [] }
+const W = { n: 0, inited: false, ready: false, checked: false, trend: -1, build: null, food: [], pads: [], roomSigns: [] }
 const AG = { ok: false, idx: [], dead: [], rec: {}, dirty: new Set(), idxDirty: false }
 
 /* ============================ 安全なAPI呼び出し ============================ */
@@ -323,7 +382,7 @@ function cleanName(s, max) {
 
 /* ============================ 保存 ============================ */
 const KEY = (k) => "ytsim_" + k
-const newMats = () => [0, 1, 2, 3].map(() => [0, 0, 0, 0])
+const newMats = () => GENRES.map(() => [0, 0, 0, 0])
 function parse(s, def) {
   if (typeof s !== "string" || !s) return def
   try { const v = JSON.parse(s); return v == null ? def : v } catch (e) { logErr("parse", e); return def }
@@ -347,7 +406,7 @@ function loadPlayer(p) {
   p.shields = num(g("shields"), 0)
   const m = parse(g("mats"), null)
   p.mats = newMats()
-  if (Array.isArray(m)) for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) p.mats[i][j] = clamp(num(m[i] && m[i][j], 0), 0, CFG.matCap)
+  if (Array.isArray(m)) for (const i of PLAY) for (let j = 0; j < 4; j++) p.mats[i][j] = clamp(num(m[i] && m[i][j], 0), 0, CFG.matCap)
   const it = parse(g("items"), null)
   p.items = Array.isArray(it)
     ? it.filter((a) => Array.isArray(a) && ITEMS[a[0]]).map((a) => ({ t: a[0], lv: clamp(num(a[1], 1), 1, ITEMS[a[0]].lvMax || 1), u: a[2] == null ? null : a[2], v: a[3] == null ? null : a[3] }))
@@ -361,7 +420,10 @@ function loadPlayer(p) {
     if (Array.isArray(a)) for (const r of a) if (Array.isArray(r) && r.length >= 14) p.vids.push(vUnpack(r))
   }
   p.vids.sort((a, b) => a.n - b.n)
-  p.misc = Object.assign({ tut: 0, flame: null, spon: null, collab: null }, parse(g("misc"), {}))
+  p.misc = Object.assign({ tut: 0, flame: null, spon: null, collab: null, th: 0 }, parse(g("misc"), {}))
+  p.misc.pc = Object.assign({ cpu: 1, gpu: 1, ram: 1, ssd: 1 }, p.misc.pc)
+  for (const k in p.misc.pc) p.misc.pc[k] = clamp(Math.floor(num(p.misc.pc[k], 1)), 1, 5)
+  p.misc.th = THUMBS[p.misc.th] ? p.misc.th : 0
   p.loaded = true
 }
 const SAVE = {
@@ -398,7 +460,7 @@ function mkMesh(type, opts, pos, name) {
   const eid = name ? call("attemptCreateMeshEntity", type, opts, name) : call("attemptCreateMeshEntity", type, opts)
   if (eid === null || eid === undefined) return null
   meshSet.add(eid)
-  const drop = type !== "Person" && CFG.mesh.originAtBottom ? (opts.height || opts.size || 0) / 2 : 0
+  const drop = type !== "Person" && CFG.mesh.originAtBottom ? (opts.height || (Array.isArray(opts.size) ? opts.size[1] : opts.size) || 0) / 2 : 0
   call("setPosition", eid, pos[0], pos[1] - drop, pos[2])
   return eid
 }
@@ -410,9 +472,14 @@ function rmMesh(eid, tries) {
   meshSet.delete(eid)
 }
 function box(pos, w, h, d, color, glow, name) {
-  const o = { width: w, height: h, depth: d, diffuseColor: color, hideDist: 70 }
+  return mkMesh("Box", boxOpts(w, h, d, color, glow, 70), pos, name)
+}
+function boxOpts(w, h, d, color, glow, hideDist) {
+  const o = { width: w, height: h, depth: d, hideDist }
+  if (typeof color === "string") o.texture = color
+  else o.diffuseColor = color
   if (glow) o.emissiveColor = glow
-  return mkMesh("Box", o, pos, name)
+  return o
 }
 function setInter(eid, info) {
   if (eid === null) return
@@ -436,6 +503,8 @@ function showLabel(eid, p) {
     o.nameTagInfo = { content: [st(a, L.color, 18, "700")], backgroundColor: "rgba(0, 0, 0, 0.6)" }
     if (b) o.nameTagInfo.subtitle = [st(b, "#DDDDDD", 13)]
   }
+  else if (L.shown) o.nameTagInfo = null     /* PCの電源を切った時など、文字が無くなったら消す */
+  if (a) L.shown = true
   if (c) o.interactionPrompt = c
   if (did("setOtherEntitySettings", p.id, eid, o)) L.last[p.id] = key
 }
@@ -453,9 +522,9 @@ function realId(k) { if (meshSet.has(k)) return k; const n = Number(k); return m
 /* 前回の実行で残ったメッシュを掃除する（コード保存・リセット直後用） */
 function sweepMeshes() {
   for (const e of [...meshSet]) rmMesh(e)
-  boards.length = 0; W.food.length = 0; W.roomSigns.length = 0
+  boards.length = 0; W.food.length = 0; W.pads.length = 0; W.roomSigns.length = 0
   for (const r of rooms) r.mesh = {}
-  const ids = call("getEntitiesInRect", abs([-42, -3, -52]), abs([42, 32, 40]))
+  const ids = call("getEntitiesInRect", abs([AREA.x[0] - 1, -3, AREA.z[0] - 1]), abs([AREA.x[1] + 1, 32, AREA.z[1] + 1]))
   if (!Array.isArray(ids)) return
   const players = new Set(call("getPlayerIds") || [])
   for (const e of ids) if (!players.has(e)) try { api.deleteMeshEntity(e) } catch (_) { /* メッシュ以外の生き物などは消せなくてよい */ }
@@ -533,10 +602,14 @@ function renderRoom(r) {
       }
       sigs[sig] = () => parts.filter((a) => a[0] === "m").map((a) => {
         const m = mid(roomRel(r, it.u, 0, it.v))
-        const eid = box([m[0] + a[1] * flip, m[1] + a[2], m[2] + a[3] * flip], a[4], a[5], a[6], a[7], a[8])
-        if (eid !== null && a[9] === "pc") {
+        const o = boxOpts(a[4], a[5], a[6], a[7], a[8], 36), tag = a[9]
+        const eid = mkMesh("Box", o, [m[0] + a[1] * flip, m[1] + a[2], m[2] + a[3] * flip])
+        if (eid !== null && tag) {
           setInter(eid, { k: "pc", r })
-          setLabel(eid, null, null, (q) => (rooms[r].owner === q.id ? t(q.id, "PCを開く", "Use PC") : t(q.id, "他の人のPC", "Someone's PC")))
+          const view = tag === "screen" ? (q) => { const o = P[rooms[r].owner], v = o && pcView(o); return v && v.jp ? t(q.id, v.jp, v.en) : "" } : null
+          const sub = tag === "screen" ? (q) => { const o = P[rooms[r].owner], v = o && pcView(o); return v && v.sub ? v.sub(q) : "" } : null
+          setLabel(eid, view, sub, (q) => (rooms[r].owner === q.id ? t(q.id, "PCを操作", "Use PC") : t(q.id, "他の人のPC", "Someone's PC")), "#9FE0FF")
+          if (tag !== "pc") R.lit.push({ eid, o, tag, key: "" })
         }
         return eid
       })
@@ -561,6 +634,7 @@ function renderRoom(r) {
     const made = sigs[s]().filter((e) => e !== null)
     if (made.length) { R.mesh[s] = made; n += made.length }
   }
+  pcSync(r)
   return true
 }
 function setB(rel, block) { const a = abs(rel); call("setBlock", a[0], a[1], a[2], block) }
@@ -646,6 +720,7 @@ function effText(p, it, lv) {
 function gear(p) {
   const s = { view: 0, sub: 0, viral: 0, rev: 0, zone: 0 }
   for (const it of p.items) if (it.u != null) { const e = ITEMS[it.t].eff(it.lv); for (const k in e) s[k] += e[k] }
+  if (pcItem(p)) { s.view += partVal(p, "gpu"); s.zone += partVal(p, "ram") }
   return s
 }
 const priceOf = (p, type) => {
@@ -672,7 +747,7 @@ function buyItem(p, type) {
   mark(p, "items")
   if (p.misc.tut === 2) setTut(p, 3)
   sound(p, "cashRegister")
-  dirtyShop(p, "gear", "furn", "place", "create")
+  dirtyShop(p, "gear", "furn", "place", "create", "pc")
 }
 
 /* ============================ コイン ============================ */
@@ -711,6 +786,7 @@ function canStart(p, spot) {
   if (busy(p)) { say(p, "編集・配信中は撮影できません", "You cannot film while editing or streaming", "#FFB347"); return false }
   const cd = (p.cd[spot] || 0) - nowMs()
   if (cd > 0) { say(p, "準備中です（残り " + Math.ceil(cd / 1000) + "秒）", "Getting ready (" + Math.ceil(cd / 1000) + "s)", "#FFB347"); return false }
+  endReveal(p)
   return true
 }
 function arrow(p, id, rel, text, color) {
@@ -722,6 +798,7 @@ function cancelRun(p, tell) {
   const r = p.run
   if (!r) return
   p.run = null
+  if (p.qte && p.qte.kind !== "edit") { call("deleteQTE", p.id, p.qte.id); p.qte = null }
   endRunFx(p, r)
   if (tell) say(p, "撮影を中断しました", "Filming was cancelled", "#FFB347")
 }
@@ -729,8 +806,10 @@ function endRunFx(p, r) {
   noArrow(p, "goal")
   if (r.k === "cooking") for (const e of W.food) call("setOtherEntitySetting", p.id, e, "canSee", false)
   if (r.k === "horror") call("setClientOptions", p.id, { fogBlockDistanceOverride: null, fogColourOverride: null, skyLightColourOverride: null, ambientLightColourOverride: null, cameraTint: null, music: null })
+  if (r.k === "dance") { for (const e of W.pads) if (e) call("setOtherEntitySetting", p.id, e, "canSee", false); call("setClientOption", p.id, "music", null) }
   if (r.k !== "gaming") clearLower(p)
 }
+function endRun(p, spot, cdMs) { const r = p.run; p.run = null; endRunFx(p, r); p.cd[spot] = nowMs() + (cdMs || 5000) }
 
 /* 1. アスレチック: 受付してから登る。高いカメラほど高レア。各カメラは1回の挑戦につき1度だけ */
 function startChallenge(p) {
@@ -878,6 +957,162 @@ function gameResult(p, win) {
   addMat(p, 3, roll(tier))
 }
 
+/* 5. 釣り桟橋: アタリに合わせてクリックし、長押しのやり取りで釣り上げる。大物ほど難しく高レア */
+const FISH = [
+  { jp: "小物", en: "Small fish", zone: 0.34, move: 2, gain: 16, drain: 4 },
+  { jp: "中型", en: "Medium fish", zone: 0.28, move: 2.7, gain: 13, drain: 5 },
+  { jp: "大物", en: "Big fish", zone: 0.23, move: 3.4, gain: 11, drain: 6 }
+]
+function startFishing(p) {
+  if (p.run && p.run.k === "fishing") return
+  if (!canStart(p, "travel")) return
+  cancelRun(p)
+  p.run = { k: "fishing", at: nowMs() + rnd(2000, 5000), size: pick([0, 0, 0, 1, 1, 1, 2, 2]), fight: false }
+  sound(p, "splash1", 0.6)
+  say(p, "仕掛けを投げた。アタリが来たらすぐクリック", "Line is in the water. Click as soon as you get a bite", GENRES[5].color)
+}
+function tickFishing(p, now) {
+  const r = p.run, pos = call("getPosition", p.id), m = mid(CFG.spots.travel.rod)
+  if (pos && Math.hypot(pos[0] - m[0], pos[2] - m[2]) > 7) return cancelRun(p, true)
+  if (p.qte || r.fight) return
+  if (now < r.at) return lower(p, [st(t(p.id, "アタリを待っています", "Waiting for a bite"), GENRES[5].color, 18, "700")], 800)
+  r.fight = true
+  sound(p, "waterMove", 0.8)
+  if (!startQte(p, "fish", 4000, "timedClick", { timeWindow: 1500, icon: "fa-solid fa-computer-mouse", label: [st(t(p.id, "アタリ。今すぐクリック", "A BITE! Click now"), "#FFD700")], showTimer: true, scale: 3, rotation: 0, breatheCenter: true })) fishEnd(p, 0)
+  else r.hook = true
+}
+function fishResult(p, win) {
+  const r = p.run
+  if (!r || r.k !== "fishing") return
+  const F = FISH[r.size]
+  if (!r.hook) return fishEnd(p, win ? r.size + 1 : 1, F, win)
+  r.hook = false
+  if (!win) return fishEnd(p, 0)
+  sound(p, "waterEnter1", 0.8)
+  say(p, F.jp + "がかかった。長押しで枠を上げて魚に合わせよう", F.en + " hooked. Hold to lift the zone and follow the fish", GENRES[5].color)
+  if (!startQte(p, "fish", 45000, "gravityBar", { progressStartValue: 40, catchZoneSize: F.zone, moverSpeed: F.move, moverErraticness: 0.7, gravity: 1, riseSpeed: 1.5, progressGainPerSecond: F.gain, progressDrainPerSecond: F.drain, canFail: true, description: [st(tp(p, [F.jp + "とやり取り中（長押し）", "Fighting: " + F.en + " (hold)"]), "#FFD700")], icon: ["Wheatfish", "Moonfish", "Mangler Catfish"][r.size] })) fishEnd(p, 1)
+}
+function fishEnd(p, tier, F, win) {
+  endRun(p, "travel", 4000)
+  if (F && win) { sound(p, "caughtFish", 0.8); say(p, F.jp + "を釣り上げた", "You caught a " + F.en.toLowerCase(), "#FFD700") }
+  else say(p, F ? "あと少しで逃げられた" : "アタリを逃した", F ? "It got away at the last moment" : "You missed the bite", "#FFB347")
+  addMat(p, 5, roll(tier))
+}
+
+/* 6. ライブステージ: 光ったパネルへ時間内に移動する。だんだん速くなる */
+const padPos = (i) => { const q = CFG.spots.music.pad; return [q[0] + (i % 3) * 2 + 1, 2, q[1] + Math.floor(i / 3) * 2 + 1] }     /* 2x2 パネルの中心 */
+function startDance(p) {
+  if (!canStart(p, "music")) return
+  cancelRun(p)
+  p.run = { k: "dance", n: 0, hits: 0, pad: 4, end: nowMs() + 9000 }
+  call("setClientOption", p.id, "music", "LonePeakMusic-Highway-1")
+  sound(p, "crowdCheer", 0.5)
+  big(p, "ステージへ上がれ", "GET ON STAGE", GENRES[6].color, 2000)
+  say(p, "光ったパネルを踏もう。10回中4回で撮影成功、全部踏めば最高ランク", "Step on the glowing panel. 4 of 10 gets footage, all 10 is the best", GENRES[6].color)
+  showPad(p)
+}
+function showPad(p) {
+  const r = p.run, q = padPos(r.pad), a = abs([0, 0, 0])
+  W.pads.forEach((e, i) => { if (e) call("setOtherEntitySetting", p.id, e, "canSee", i === r.pad) })
+  call("setDirectionArrow", p.id, "goal", [a[0] + q[0], a[1] + q[1] + 0.6, a[2] + q[2]], t(p.id, "ここ", "Here"), false, { color: GENRES[6].color })
+}
+function tickDance(p, now) {
+  const r = p.run, S = CFG.spots.music, pos = call("getPosition", p.id), q = padPos(r.pad), o = CFG.origin
+  if (!pos) return
+  const on = Math.abs(pos[0] - o[0] - q[0]) < 1.1 && Math.abs(pos[2] - o[2] - q[2]) < 1.1 && Math.abs(pos[1] - o[1] - q[1]) < 1.6
+  if (on || now > r.end) {
+    if (on) { r.hits++; sound(p, "harp_pling", 0.6, 0.8 + r.hits * 0.08) } else sound(p, "beep", 0.5, 0.6)
+    if (++r.n >= S.steps) {
+      const h = r.hits
+      endRun(p, "music")
+      if (h < 4) return say(p, "観客が帰ってしまった（成功 " + h + "/10）。4回以上で撮影成功", "The crowd left (" + h + "/10). You need at least 4", "#FFB347")
+      sound(p, "crowdCheer", 0.8)
+      say(p, "ステージ成功 " + h + "/10", "Stage clear " + h + "/10", GENRES[6].color)
+      return addMat(p, 6, roll(h >= 10 ? 3 : h >= 8 ? 2 : h >= 6 ? 1 : 0))
+    }
+    const x = r.pad % 3, z = Math.floor(r.pad / 3)     /* 次は隣のパネルだけ。必ず間に合う距離にする */
+    r.pad = pick([0, 1, 2, 3, 4, 5, 6, 7, 8].filter((i) => i !== r.pad && Math.abs(i % 3 - x) <= 1 && Math.abs(Math.floor(i / 3) - z) <= 1))
+    r.end = now + 1900 - r.n * 80
+    showPad(p)
+  }
+  lower(p, [st(t(p.id, "ステップ ", "Step ") + (r.n + 1) + "/" + S.steps, GENRES[6].color, 20, "700"), st("   " + t(p.id, "成功 ", "Hits ") + r.hits, "#FFFFFF", 20)], 800)
+}
+
+/* 7. 陸上トラック: スタートゲートを通ると計測開始。角を順番に回って1周する */
+function startRace(p) {
+  if (!canStart(p, "sports")) return
+  cancelRun(p)
+  p.run = { k: "race", i: 0, t0: 0, limit: nowMs() + CFG.spots.sports.limitSec * 1000 }
+  const m = CFG.spots.sports.medals
+  sound(p, "refereeWhistle", 0.7)
+  say(p, "黄色いスタート線を通ると計測開始。" + m[0] + "秒以内で最高、" + m[1] + "秒、" + m[2] + "秒と続きます", "The clock starts at the yellow line. Beat " + m[0] + "s for the best, then " + m[1] + "s and " + m[2] + "s", GENRES[7].color)
+  raceArrow(p)
+}
+function raceArrow(p) { const S = CFG.spots.sports, i = p.run.i; arrow(p, "goal", S.gates[i], i === 0 ? t(p.id, "スタート", "Start") : i === S.gates.length - 1 ? t(p.id, "ゴール", "Finish") : t(p.id, "コーナー ", "Corner ") + i, GENRES[7].color) }
+function tickRace(p, now) {
+  const r = p.run, S = CFG.spots.sports, pos = call("getPosition", p.id), m = mid(S.gates[r.i])
+  if (!pos) return
+  if (now > r.limit) { endRun(p, "sports"); return big(p, "時間切れ", "TIME UP", "#FF8888", 2000) }
+  if (Math.hypot(pos[0] - m[0], pos[2] - m[2]) < 2.6 && Math.abs(pos[1] - m[1]) < 4) {
+    if (r.i === 0) { r.t0 = now; sound(p, "game_start_countdown_final", 0.7) } else sound(p, "beep", 0.6, 1 + r.i * 0.1)
+    if (++r.i >= S.gates.length) {
+      const sec = (now - r.t0) / 1000, k = S.medals.findIndex((x) => sec <= x)
+      endRun(p, "sports")
+      sound(p, "crowdCheer", 0.7)
+      say(p, "ゴール。記録 " + sec.toFixed(1) + "秒", "Finished in " + sec.toFixed(1) + "s", "#FFD700")
+      return addMat(p, 7, roll(k < 0 ? 0 : 3 - k))
+    }
+    raceArrow(p)
+  }
+  lower(p, [st(r.t0 ? t(p.id, "タイム ", "Time ") + ((now - r.t0) / 1000).toFixed(1) : t(p.id, "スタート線へ", "Go to the start line"), GENRES[7].color, 20, "700")], 800)
+}
+
+/* 8. 研究所: 表示された薬品の順番を覚えて同じ順に選ぶ。3、4、5個と増える */
+const FLASKS = [["赤", "Red", "Red Glass", "#FF6666"], ["青", "Blue", "Blue Glass", "#7AA8FF"], ["黄", "Yellow", "Yellow Glass", "#FFE066"], ["緑", "Green", "Lime Glass", "#8CF060"]]
+function startLab(p) {
+  if (!canStart(p, "science")) return
+  cancelRun(p)
+  p.run = { k: "lab", round: 0, seq: [], i: 0, show: 0, end: 0, last: -1 }
+  say(p, "表示される薬品の順番を覚えて、消えたら同じ順にフラスコを選ぼう（3回戦）", "Remember the order, then pick the flasks in the same order (3 rounds)", GENRES[8].color)
+  labRound(p)
+}
+function labRound(p) {
+  const r = p.run, n = 3 + r.round, now = nowMs()
+  r.seq = []
+  while (r.seq.length < n) { const c = Math.floor(Math.random() * 4); if (c !== r.seq[r.seq.length - 1]) r.seq.push(c) }     /* 同じ色は続けない。長押しの連打と区別するため */
+  r.i = 0; r.last = -1
+  r.show = now + 1500 + n * 700
+  r.end = r.show + CFG.spots.science.answerSec * 1000
+  sound(p, "waterBubble1", 0.7)
+}
+function tickLab(p, now) {
+  const r = p.run, head = t(p.id, "調合 ", "Mix ") + (r.round + 1) + "/3   "
+  if (now < r.show) return lower(p, [st(head + t(p.id, "覚えろ: ", "Remember: "), "#FFFFFF", 20, "700")].concat(r.seq.map((c) => st(tp(p, FLASKS[c]) + "  ", FLASKS[c][3], 24, "700"))), 400)
+  if (now > r.end) return labEnd(p, false)
+  lower(p, [st(head + r.i + "/" + r.seq.length, GENRES[8].color, 20, "700"), st("   " + t(p.id, "残り ", "Time ") + Math.ceil((r.end - now) / 1000), "#FFFFFF", 20)], 800)
+}
+function pickFlask(p, c) {
+  const r = p.run
+  if (!r || r.k !== "lab") return say(p, "先に研究員に話しかけてください", "Talk to the scientist first", "#FFB347")
+  if (nowMs() < r.show || c === r.last) return
+  if (c !== r.seq[r.i]) return labEnd(p, true)
+  r.last = c; r.i++
+  sound(p, "waterBubble2", 0.8, 0.9 + r.i * 0.1)
+  if (r.i < r.seq.length) return
+  sound(p, "levelup", 0.6)
+  if (++r.round >= 3) return labEnd(p, false)
+  labRound(p)
+}
+function labEnd(p, boom) {
+  const n = p.run.round
+  endRun(p, "science")
+  if (boom) { sound(p, "glass1", 1); call("shakePlayerCamera", p.id, 0.5, 600); big(p, "爆発", "BOOM", "#FF8A5C", 1200) }
+  else if (n < 3) sound(p, "beep", 0.6, 0.6)
+  say(p, "成功した調合 " + n + "/3", "Mixes completed " + n + "/3", GENRES[8].color)
+  addMat(p, 8, roll(n))
+}
+const RUN_TICK = { cooking: (p, n) => tickCooking(p, n), horror: (p, n) => tickHorror(p, n), fishing: (p, n) => tickFishing(p, n), dance: (p, n) => tickDance(p, n), race: (p, n) => tickRace(p, n), lab: (p, n) => tickLab(p, n) }
+
 /* ---- QTE 共通 ---- */
 function startQte(p, kind, ms, type, parameters) {
   const id = call("addQTE", p.id, { type, parameters })
@@ -892,12 +1127,145 @@ function endQte(p, win) {
   p.clickLock = nowMs() + 900       /* 最後のクリックで筐体やPCを開き直さないように */
   if (q.kind === "game") gameResult(p, win)
   else if (q.kind === "edit") editResult(p, win)
+  else if (q.kind === "fish") fishResult(p, win)
+}
+
+/* ============================ PC本体の動き ============================ */
+/* 電源: off -> boot -> on <-> sleep。電源の状態は保存せず、参加した時は切れている */
+const partVal = (p, k) => PARTS[k].v[p.misc.pc ? p.misc.pc[k] - 1 : 0]
+const partCap = (p) => Math.min(5, p.items.find((i) => i.t === "pc").lv + 1)
+const partSpec = (p, k, lv) => (p.lang === "en" ? PARTS[k].spec[lv - 1].replace("コア", " cores") : PARTS[k].spec[lv - 1])
+/* 画面に今なにが映っているか。色と、周りの人にも見える文字を返す。win = ウィンドウの色、sw/sh = その幅と高さの倍率、task = タスクバーの色 */
+function pcView(p) {
+  const c = p.pc, J = p.job, pc = pcItem(p)
+  if (!pc || c.st === "off") return { glow: [4, 4, 6], led: [20, 20, 22], id: "off" }
+  if (c.st === "boot") return { glow: [30, 60, 110], led: [255, 255, 255], id: "boot", win: [210, 225, 255], sw: 0.3, sh: 0.3, jp: "起動中", en: "Starting up" }
+  if (p.live) return { glow: [235, 40, 60], led: [255, 40, 50], id: "live", win: [255, 225, 225], task: [90, 10, 20], jp: "ライブ配信中", en: "LIVE", sub: (q) => t(q.id, "視聴者 ", "Viewers ") + fmt(q, p.live.view) }
+  if (p.edit) return { glow: [225, 150, 50], led: PC_GLOW[pc.lv], id: "edit", win: [34, 38, 50], sw: 1.45, task: [90, 220, 140], jp: "動画編集ソフト", en: "Video editor", sub: (q) => t(q.id, "カット ", "Cut ") + Math.min(3, p.edit.round + 1) + "/3" }
+  if (J) { const x = Math.floor(jobPct(J, nowMs()) / 10) * 10, up = J.up; return { glow: up ? [60, 140, 240] : [60, 200, 120], led: PC_GLOW[pc.lv], id: (up ? "up" : "render") + x, win: [240, 245, 255], sw: 0.08 + x * 0.0135, sh: 0.25, jp: up ? "アップロード中" : "書き出し中", en: up ? "Uploading" : "Rendering", sub: () => x + "%" } }
+  if (c.st === "sleep") return { glow: [6, 8, 16], led: [60, 40, 10], id: "sleep" }
+  if (p.misc.flame) return { glow: [190, 50, 30], led: [255, 60, 30], id: "flame", win: [255, 225, 120], jp: "通知が殺到中", en: "Flooded with comments" }
+  return { glow: PC_GLOW[pc.lv], led: PC_GLOW[pc.lv], id: "desk" + pc.lv, win: [238, 242, 250], jp: "チャンネル管理", en: "Channel studio", sub: (q) => t(q.id, "登録者 ", "Subs ") + fmt(q, p.subs - hidden(p, "subs")) }
+}
+/* 画面と電源ランプの色、画面の文字を今の状態に合わせる。変わった所だけ送る */
+function pcSync(r) {
+  const p = rooms[r].owner ? P[rooms[r].owner] : null
+  if (!p || !p.pc) return
+  const v = pcView(p), R = rooms[r]
+  R.lit = R.lit.filter((x) => inter[x.eid])     /* 撤去済みの画面は忘れる */
+  for (const x of R.lit) {
+    const o = { emissiveColor: x.tag === "led" ? v.led : (x.tag === "win" && v.win) || (x.tag === "task" && v.win && (v.task || [26, 30, 42])) || v.glow }
+    if (x.tag === "win" && v.win) { o.width = x.o.width * (v.sw || 1); o.height = x.o.height * (v.sh || 1) }
+    const key = JSON.stringify(o)
+    if (x.key !== key && did("updateMeshEntity", x.eid, "Box", Object.assign({}, x.o, o))) x.key = key
+    if (x.tag === "screen") for (const id in P) if (P[id].loaded) showLabel(x.eid, P[id])
+  }
+}
+/* 電源を入れてから fn を実行する。起動時間はストレージで決まる */
+function withPc(p, fn) {
+  if (!atPc(p)) return
+  const c = p.pc, now = nowMs()
+  if (c.st === "boot") return say(p, "PCを起動しています", "Your PC is starting up", "#FFB347")
+  c.away = 0
+  if (c.st === "sleep") { c.st = "on"; sound(p, "uiClick") }
+  if (c.st === "on") { fn(); return pcSync(p.room) }
+  closeShop(p)
+  c.st = "boot"; c.t0 = now; c.ms = partVal(p, "ssd") * 1000; c.then = fn
+  sound(p, "beep", 0.5, 1.3)
+  pcSync(p.room)
+}
+function tickBoot(p, now) {
+  const c = p.pc, x = clamp((now - c.t0) / c.ms, 0, 1), k = Math.floor(x * 10), m = p.misc.pc
+  const line = x < 0.35 ? t(p.id, "メモリ確認 ", "Memory check ") + PARTS.ram.spec[m.ram - 1] + " OK" : x < 0.7 ? t(p.id, "ストレージ確認 ", "Drive check ") + PARTS.ssd.spec[m.ssd - 1] + " OK" : t(p.id, "デスクトップを準備中", "Loading desktop")
+  if (!p.run && !p.rev) lower(p, [st(t(p.id, "起動中  ", "Starting  ") + "[" + "=".repeat(k) + "-".repeat(10 - k) + "]\n", "#9FE0FF", 18, "700"), st(line, "#CCCCCC", 14)], 600)
+  if (x < 1) return
+  const fn = c.then
+  c.st = "on"; c.then = null; c.away = 0
+  sound(p, "harp_pling", 0.6, 1.2)
+  dirtyShop(p, "pc", "create")
+  if (p.room >= 0) { if (fn && pcItem(p) && inRoom(p, p.room) && !busy(p)) fn(); pcSync(p.room) }
+}
+function pcOff(p) {
+  if (busy(p) || p.job) return say(p, "作業が終わってから電源を切ってください", "Wait until the current work is done", "#FFB347")
+  if (p.pc.st !== "on" && p.pc.st !== "sleep") return say(p, "電源は切れています", "It is already off", "#FFB347")
+  p.pc.st = "off"
+  sound(p, "beep", 0.4, 0.7)
+  closeShop(p); dirtyShop(p, "pc")
+  if (p.room >= 0) pcSync(p.room)
+  say(p, "PCをシャットダウンしました", "PC shut down", "#DDDDDD")
+}
+/* 部屋を20秒空けるとスリープ。作業中は眠らない */
+function tickPc(p, now) {
+  const c = p.pc
+  if (c.st === "on") {
+    if (busy(p) || p.job || inRoom(p, p.room)) c.away = 0
+    else if (!c.away) c.away = now
+    else if (now - c.away > 20000) { c.st = "sleep"; dirtyShop(p, "pc") }
+  }
+  if (p.room >= 0) pcSync(p.room)
+}
+/* 書き出しとアップロード。待っている間も街で撮影できる */
+function jobPct(J, now) { return clamp(J.up ? (now - J.t0 - J.render) / J.upload : (now - J.t0) / J.render, 0, 1) * 100 }
+function startJob(p, e) {
+  const S = STYLES[e.s]
+  p.job = { e, t0: nowMs(), render: S.render * partVal(p, "cpu"), upload: S.upload * (0.4 + partVal(p, "ssd") / 10), up: false }
+  say(p, "書き出しを開始しました。終わると自動で投稿されます。待つ間に撮影へ行けます", "Rendering started. It posts by itself when done, so you can go film meanwhile", "#6EC6FF")
+  dirtyShop(p, "pc", "create")
+}
+function tickJob(p, now) {
+  const J = p.job
+  if (!J.up && now >= J.t0 + J.render) { J.up = true; sound(p, "jobComplete", 0.5); dirtyShop(p, "pc") }
+  if (now >= J.t0 + J.render + J.upload) {
+    if (p.run || busy(p)) return     /* 撮影中は画面がふさがるので、終わってから公開する */
+    p.job = null
+    commitVideo(p, J.e)
+    return dirtyShop(p, "pc")
+  }
+  if (p.run || p.rev || busy(p) || p.pc.st === "boot") return
+  const x = jobPct(J, now), k = Math.floor(x / 10)
+  lower(p, [st((J.up ? t(p.id, "アップロード中 ", "Uploading ") : t(p.id, "書き出し中 ", "Rendering ")) + Math.floor(x) + "%  [" + "=".repeat(k) + "-".repeat(10 - k) + "]", J.up ? "#6EC6FF" : "#7CFC8A", 16, "700")], 900)
+}
+function buyPart(p, k) {
+  const m = p.misc.pc, lv = m[k], d = PARTS[k]
+  if (lv >= 5) return say(p, "このパーツは最大です", "This part is at max level", "#FFB347")
+  if (lv >= partCap(p)) return say(p, "PC本体のLvを上げると取り付けられます", "Upgrade the PC itself first", "#FFB347")
+  if (!spend(p, PART_PRICE[lv + 1])) return
+  m[k]++
+  mark(p, "misc")
+  sound(p, "cashRegister")
+  say(p, d.jp + " を " + partSpec(p, k, m[k]) + " に交換しました", d.en + " upgraded to " + partSpec(p, k, m[k]), "#7CFC8A")
+  dirtyShop(p, "pc", "create", "gear", "furn")
+}
+function declineSpon(p) {
+  if (!p.misc.spon) return
+  p.misc.spon = null; p.nextSpon = nowMs() + 45000
+  mark(p, "misc"); dirtyShop(p, "pc")
+  say(p, "企業案件を断りました。しばらくすると次の依頼が届きます", "Deal declined. Another one will arrive soon", "#DDDDDD")
+}
+/* 直近の動画から傾向を出す */
+function analytics(p) {
+  const T = (a, b) => t(p.id, a, b), L = p.vids.filter((v) => v.g !== APOLOGY)
+  if (!L.length) return T("動画を投稿すると分析が表示されます", "Post a video to see analytics")
+  const avg = (a, k) => (a.length ? a.reduce((x, v) => x + v[k], 0) / a.length : 0), like = L.reduce((x, v) => x + v.l, 0), dis = L.reduce((x, v) => x + v.d, 0)
+  const by = PLAY.map((g) => [g, avg(L.filter((v) => v.g === g), "v")]).sort((a, b) => b[1] - a[1])[0], top = L.slice().sort((a, b) => b.v - a.v)[0], half = L.slice(-5), old = L.slice(-10, -5)
+  const S = ["short", "long"].map((_, i) => avg(L.filter((v) => v.s === i), "v")), diff = old.length ? Math.round((avg(half, "v") / Math.max(1, avg(old, "v")) - 1) * 100) : null
+  return T("平均再生 ", "Average views ") + fmt(p, avg(L, "v")) + "  " + T("高評価率 ", "Like rate ") + Math.round((like / Math.max(1, like + dis)) * 100) + "%  " + T("1000再生あたり ", "Per 1000 views ") + cut(L.reduce((x, v) => x + v.co, 0) / Math.max(1, L.reduce((x, v) => x + v.v, 0)) * 1000, 1) + T(" コイン", " coins") + "\n"
+    + T("得意ジャンル ", "Best genre ") + gName(p, by[0]) + "  " + T("ショート平均 ", "Shorts ") + fmt(p, S[0]) + "  " + T("長尺平均 ", "Long ") + fmt(p, S[1]) + "\n"
+    + T("最高 ", "Top ") + "#" + top.n + " " + tp(p, TITLES[top.g][top.ti] || TITLES[top.g][0]) + " " + fmt(p, top.v) + (diff === null ? "" : "\n" + T("最近5本の伸び ", "Last 5 vs previous 5 ") + (diff >= 0 ? "+" : "") + diff + "%")
+}
+/* タスクマネージャー。使用率と温度は今の作業から決める */
+function taskInfo(p) {
+  const T = (a, b) => t(p.id, a, b), m = p.misc.pc, s = pcView(p).id, on = p.pc.st === "on" || p.job
+  if (!on) return p.pc.st === "sleep" ? T("スリープ中", "Sleeping") : T("電源オフ。PCを操作すると起動します", "Powered off. Use the PC to start it")
+  const load = { render: [96, 72], up: [18, 5], live: [64, 80], edit: [48, 55] }[s.replace(/\d+$/, "")] || [7, 3], heat = (x) => Math.round(36 + x * 0.42), gb = [8, 16, 32, 64, 128][m.ram - 1]
+  return "CPU " + load[0] + "%  " + heat(load[0]) + "C  (" + partSpec(p, "cpu", m.cpu) + ")\nGPU " + load[1] + "%  " + heat(load[1]) + "C  (" + partSpec(p, "gpu", m.gpu) + ")\n"
+    + T("メモリ ", "RAM ") + cut(Math.min(gb * 0.9, 3 + load[0] * gb / 160), 1) + "/" + gb + "GB\n" + T("作業: ", "Task: ") + (pcView(p).jp ? t(p.id, pcView(p).jp, pcView(p).en) : T("待機中", "Idle"))
 }
 
 /* ============================ 動画の編集と投稿 ============================ */
 function matList(p) {
   const a = []
-  for (let r = 3; r >= 0; r--) for (let g = 0; g < 4; g++) if (p.mats[g][r] > 0) a.push([g, r])
+  for (let r = 3; r >= 0; r--) for (const g of PLAY) if (p.mats[g][r] > 0) a.push([g, r])
   return a
 }
 const matText = (p, g, r) => "[" + RARES[r].n + "] " + gName(p, g) + " x" + p.mats[g][r] + (g === trendAt(nowMs()) ? t(p.id, " (トレンド)", " (trending)") : "")
@@ -910,11 +1278,12 @@ function atPc(p) {
   say(p, "自分の部屋の中でPCを操作してください (!home)", "Use the PC inside your own room (!home)", "#FFB347")
   return false
 }
-function zoneSize(p) { return clamp(0.14 + gear(p).zone, 0.14, 0.42) }
+function zoneSize(p) { return clamp(0.14 + gear(p).zone, 0.14, 0.45) }
 function startEdit(p, style, input) {
-  if (!atPc(p) || p.edit || p.live || p.qte) return
-  const now = nowMs()
-  if (now < p.nextPost) return say(p, "アップロード処理中です（残り " + Math.ceil((p.nextPost - now) / 1000) + "秒）", "Still uploading (" + Math.ceil((p.nextPost - now) / 1000) + "s)", "#FFB347")
+  if (!atPc(p) || busy(p)) return
+  if (p.job) return say(p, "前の動画を" + (p.job.up ? "アップロード" : "書き出し") + "中です（残り " + Math.max(0, Math.ceil((p.job.t0 + p.job.render + p.job.upload - nowMs()) / 1000)) + "秒）", "The last video is still " + (p.job.up ? "uploading" : "rendering") + " (" + Math.max(0, Math.ceil((p.job.t0 + p.job.render + p.job.upload - nowMs()) / 1000)) + "s)", "#FFB347")
+  if (p.run) cancelRun(p, true)
+  endReveal(p)
   const list = matList(p)
   if (!list.length) return say(p, "素材がありません。街のロケ地で撮影しましょう", "No footage. Go film at a spot in town", "#FFB347")
   const m = input ? (p.matOpt || {})[matKey(input)] : list[0]     /* 未選択なら一番レアな素材 */
@@ -945,6 +1314,7 @@ function editResult(p, win) {
   e.round++
   if (win) e.hits++
   sound(p, win ? "harp_pling" : "beep", 0.6, win ? 1 + e.hits * 0.15 : 0.6)
+  if (p.room >= 0) pcSync(p.room)
   if (e.round < 3) return laterFor(p, 450, () => editRound(p))
   finishEdit(p)
 }
@@ -953,8 +1323,7 @@ function finishEdit(p) {
   p.edit = null
   const Q = QUALS[e.hits]
   big(p, "クオリティ " + Q.n, "QUALITY " + Q.n, Q.color, 1800)
-  commitVideo(p, e)
-  p.nextPost = nowMs() + STYLES[e.s].cdMs
+  startJob(p, e)
   if (p.misc.tut === 1) setTut(p, 2)
 }
 /* 成績を計算し、炎上・案件・コラボの状態を進めてから投稿する */
@@ -963,7 +1332,7 @@ function commitVideo(p, e) {
   if (v.f & FLAG.flame) p.misc.flame = { lost: v.lost, until: nowMs() + CFG.eco.flameMs }
   if (v.f & FLAG.sponsor) { p.misc.spon = null; p.nextSpon = nowMs() + rnd(60, 120) * 1000 }
   if (v.f & FLAG.collab) p.misc.collab = null
-  mark(p, "misc")
+  mark(p, "misc"); dirtyShop(p, "pc")
   publish(p, v)
 }
 /* 素材レア度 x クオリティ x 機材 x トレンド などから1本の成績を出す（状態は変えない） */
@@ -973,15 +1342,21 @@ function makeVideo(p, e) {
   let v = (E.baseViews + E.reachK * Math.pow(p.subs, E.reachP)) * RARES[e.r].mul * QUALS[e.hits].mul * (1 + G.view) * S.view * rnd(0.8, 1.25)
   if (e.g === trendAt(now)) { v *= CFG.trendMul; f |= FLAG.trend }
   if (p.misc.collab) { v *= CFG.collabMul; f |= FLAG.collab }
-  if (Math.random() < S.viral + G.viral + (e.r === 3 ? 0.04 : 0) + (e.hits === 3 ? 0.03 : 0)) { v *= rnd(S.vMin, S.vMax); f |= FLAG.viral }
+  if (Math.random() < S.viral + G.viral + (p.misc.th === 1 ? 0.02 : 0) + (e.r === 3 ? 0.04 : 0) + (e.hits === 3 ? 0.03 : 0)) { v *= rnd(S.vMin, S.vMax); f |= FLAG.viral }
+  const th = p.misc.th
+  if (th === 1) f |= FLAG.flashy
+  if (th === 2) { v *= 1.25; f |= FLAG.bait }
   const burning = !!p.misc.flame
-  if (!burning && p.subs >= E.flameMinSubs && Math.random() < E.flameChance + (e.hits === 0 ? 0.04 : 0)) { v *= 1.6; f |= FLAG.flame }
+  if (!burning && p.subs >= E.flameMinSubs && Math.random() < E.flameChance + (e.hits === 0 ? 0.04 : 0) + (th === 2 ? 0.05 : 0)) { v *= 1.6; f |= FLAG.flame }
   v = Math.round(v)
   let sb = v * S.sub * (1 + G.sub), co = E.coinK * S.rpm * Math.pow(v, E.coinP) * (1 + G.rev)
   if (agencyBonus(p)) { sb *= CFG.agencyMul; co *= CFG.agencyMul; f |= FLAG.agency }
   if (burning || f & FLAG.flame) { sb *= 0.6; co *= 0.5 }
   let likes = v * (0.028 + 0.013 * e.hits + 0.004 * e.r) * rnd(0.85, 1.15), dis = likes * rnd(0.01, 0.05) * (e.hits === 0 ? 3 : 1)
   let com = v * (0.004 + 0.002 * e.r) * rnd(0.8, 1.2)
+  if (th === 0) likes *= 1.15
+  if (th === 1) likes *= 0.9
+  if (th === 2) { likes *= 0.85; dis *= 5; sb *= 0.9 }
   let lost = 0
   if (f & FLAG.flame) { likes *= 0.4; dis = likes * rnd(2, 4); com *= 5; lost = Math.ceil(p.subs * rnd(0.05, 0.09)) }
   if (p.misc.spon && p.misc.spon.g === e.g) { co += p.misc.spon.r; f |= FLAG.sponsor }
@@ -1059,17 +1434,19 @@ function flagText(p, f) {
   if (f & FLAG.sponsor) a.push(t(p.id, "企業案件", "Sponsored"))
   if (f & FLAG.viral) a.push(t(p.id, "バズ", "Viral"))
   if (f & FLAG.flame) a.push(t(p.id, "炎上", "Backlash"))
+  if (f & FLAG.flashy) a.push(t(p.id, "派手なサムネ", "Flashy thumbnail"))
+  if (f & FLAG.bait) a.push(t(p.id, "釣りタイトル", "Clickbait"))
   return a.join(", ")
 }
 function comments(p, v) {
-  const L = v.g === 4 ? COMMENTS.sorry : v.f & FLAG.flame ? COMMENTS.bad : v.q >= 2 ? COMMENTS.good : COMMENTS.mid
+  const L = v.g === APOLOGY ? COMMENTS.sorry : v.f & FLAG.flame ? COMMENTS.bad : v.q >= 2 ? COMMENTS.good : COMMENTS.mid
   return [L[v.n % L.length], L[(v.n * 3 + 1) % L.length]].filter((c, i, a) => i === 0 || c !== a[0]).map((c) => tp(p, c))
 }
-const styleText = (p, v) => (v.s === 2 ? gName(p, 4) : tp(p, [STYLES[STYLE_KEYS[v.s]].jp, STYLES[STYLE_KEYS[v.s]].en]))
+const styleText = (p, v) => (v.s === 2 ? gName(p, APOLOGY) : tp(p, [STYLES[STYLE_KEYS[v.s]].jp, STYLES[STYLE_KEYS[v.s]].en]))
 function videoLines(p, v) {
   const T = (a, b) => t(p.id, a, b), rate = v.l + v.d ? Math.round((v.l / (v.l + v.d)) * 100) : 0
   const a = [
-    ["#" + v.n + " " + tp(p, TITLES[v.g][v.ti] || TITLES[v.g][0]) + (v.g === 4 ? "" : "  [" + gName(p, v.g) + " / " + styleText(p, v) + " / " + RARES[v.r].n + " / " + T("品質", "Quality ") + QUALS[v.q].n + "]"), "#FFFFFF"],
+    ["#" + v.n + " " + tp(p, TITLES[v.g][v.ti] || TITLES[v.g][0]) + (v.g === APOLOGY ? "" : "  [" + gName(p, v.g) + " / " + styleText(p, v) + " / " + RARES[v.r].n + " / " + T("品質", "Quality ") + QUALS[v.q].n + "]"), "#FFFFFF"],
     [T("視聴回数: ", "Views: ") + comma(v.v) + "   " + T("高評価: ", "Likes: ") + comma(v.l) + "   " + T("低評価: ", "Dislikes: ") + comma(v.d) + "   " + T("高評価率: ", "Like rate: ") + rate + "%   " + T("コメント: ", "Comments: ") + comma(v.c), "#6EC6FF"],
     [T("登録者: ", "Subs: ") + (v.sb >= 0 ? "+" : "") + (v.sb < 0 ? "-" + comma(-v.sb) : comma(v.sb)) + "   " + T("収益: +", "Income: +") + comma(v.co) + T(" コイン", " coins"), "#FFD700"]
   ]
@@ -1084,14 +1461,14 @@ function apologize(p) {
   if (!atPc(p) || busy(p)) return
   const F = p.misc.flame
   if (!F) return say(p, "今は炎上していません", "There is no backlash right now", "#FFB347")
-  if (p.rev) return say(p, "投稿処理が終わるまで待ってください", "Wait until the upload finishes", "#FFB347")
+  if (p.rev || p.job) return say(p, "投稿処理が終わるまで待ってください", "Wait until the upload finishes", "#FFB347")
   closeShop(p)
   const bonus = Math.round(F.lost * rnd(0.25, 0.6)), v = Math.round((CFG.eco.baseViews + CFG.eco.reachK * Math.pow(p.subs, CFG.eco.reachP)) * rnd(1.8, 2.8))
   const likes = Math.round(v * rnd(0.03, 0.05))
   p.misc.flame = null
   mark(p, "misc")
   say(p, "謝罪動画を投稿しました。登録者 +" + comma(F.lost) + " 回復、話題性ボーナス +" + comma(bonus), "Apology posted. Recovered " + comma(F.lost) + " subs, plus a buzz bonus of " + comma(bonus), "#7CFC8A")
-  publish(p, { n: p.videos + 1, g: 4, s: 2, r: 0, q: 1, v, l: likes, d: Math.round(likes * rnd(0.2, 0.5)), c: Math.round(v * 0.02), sb: F.lost + bonus, co: Math.round(CFG.eco.coinK * Math.pow(v, CFG.eco.coinP)), f: 0, ti: 0, ts: Math.floor(nowMs() / 1000), lost: 0 })
+  publish(p, { n: p.videos + 1, g: APOLOGY, s: 2, r: 0, q: 1, v, l: likes, d: Math.round(likes * rnd(0.2, 0.5)), c: Math.round(v * 0.02), sb: F.lost + bonus, co: Math.round(CFG.eco.coinK * Math.pow(v, CFG.eco.coinP)), f: 0, ti: 0, ts: Math.floor(nowMs() / 1000), lost: 0 })
 }
 function startLive(p) {
   if (!atPc(p) || busy(p)) return
@@ -1100,7 +1477,8 @@ function startLive(p) {
   if (cd > 0) return say(p, "次の配信まで残り " + Math.ceil(cd / 1000) + "秒", "Next stream in " + Math.ceil(cd / 1000) + "s", "#FFB347")
   endReveal(p)
   closeShop(p)
-  const base = Math.max(50, Math.round(p.subs * rnd(0.012, 0.03)))
+  const base = Math.max(50, Math.round(p.subs * rnd(0.012, 0.03) * (1 + partVal(p, "gpu"))))
+  if (p.run) cancelRun(p, true)
   p.live = { end: nowMs() + CFG.liveSeconds * 1000, view: base, peak: base, sum: 0, money: 0, chats: 0 }
   big(p, "配信開始", "LIVE NOW", "#FF4444", 2000)
   sound(p, "crowdCheer", 0.5)
@@ -1140,16 +1518,16 @@ function tickSponsor(p, now) {
   const s = p.misc.spon
   if (s) {
     if (now > s.exp) {
-      p.misc.spon = null; mark(p, "misc"); p.nextSpon = now + rnd(60, 120) * 1000
+      p.misc.spon = null; mark(p, "misc"); dirtyShop(p, "pc"); p.nextSpon = now + rnd(60, 120) * 1000
       say(p, "企業案件の期限が切れました", "The sponsor deal expired", "#BBBBBB")
     }
     return
   }
   if (p.subs < 100 || now < p.nextSpon || p.edit) return
-  const g = Math.floor(Math.random() * 4), c = Math.floor(Math.random() * SPONSORS.length)
+  const g = pick(PLAY), c = Math.floor(Math.random() * SPONSORS.length)
   const r = Math.round((120 + 3.2 * Math.pow(p.subs, 0.66)) * rnd(0.8, 1.4) / 10) * 10
   p.misc.spon = { g, r, c, exp: now + 8 * 60000 }
-  mark(p, "misc")
+  mark(p, "misc"); dirtyShop(p, "pc")
   sound(p, "messageReceive")
   const n = SPONSORS[c]
   say(p, "[企業案件] " + n[0] + ": 「" + GENRES[g].jp + "」の動画を投稿すると追加報酬 +" + comma(r) + " Coins", "[Sponsor] " + n[1] + ": post a " + GENRES[g].en + " video for a bonus of +" + comma(r) + " Coins", "#FFD700")
@@ -1157,13 +1535,13 @@ function tickSponsor(p, now) {
 
 /* ============================ トレンド ============================ */
 function hash(n) { let x = (n * 2654435761) >>> 0; x ^= x >>> 15; x = Math.imul(x, 2246822519) >>> 0; x ^= x >>> 13; return x >>> 0 }
-/* 4枠で全ジャンルが1回ずつ回り、同じジャンルは連続しない。時刻だけで決まるので全サーバー共通 */
+/* ジャンルの数だけ枠が進むと全ジャンルが1回ずつ回り、同じジャンルは連続しない。時刻だけで決まるので全サーバー共通 */
 function trendAt(ms) {
-  const slot = Math.floor(ms / CFG.trendMs), b = Math.floor(slot / 4)
-  const perm = (k) => { const a = [0, 1, 2, 3]; let h = hash(k + 11); for (let i = 3; i > 0; i--) { const j = h % (i + 1); h = Math.floor(h / (i + 1)); const x = a[i]; a[i] = a[j]; a[j] = x } return a }
+  const n = PLAY.length, slot = Math.floor(ms / CFG.trendMs), b = Math.floor(slot / n)
+  const perm = (k) => { const a = PLAY.slice(); let h = hash(k + 11); for (let i = n - 1; i > 0; i--) { const j = h % (i + 1); h = Math.floor(h / (i + 1)); const x = a[i]; a[i] = a[j]; a[j] = x } return a }
   const a = perm(b), prev = perm(b - 1)
-  if (a[0] === prev[3]) { a[0] = a[1]; a[1] = prev[3] }
-  return a[slot - b * 4]
+  if (a[0] === prev[n - 1]) { a[0] = a[1]; a[1] = prev[n - 1] }
+  return a[slot - b * n]
 }
 const trendLeft = (ms) => CFG.trendMs - (ms % CFG.trendMs)
 function tickTrend(now) {
@@ -1382,7 +1760,7 @@ function collab(p) {
 
 /* ============================ ショップUI ============================ */
 const CATS = [
-  ["create", "動画制作", "Create", 90], ["videos", "動画一覧", "My videos", 80], ["gear", "機材", "Gear", 70], ["furn", "家具", "Furniture", 60],
+  ["create", "動画制作", "Create", 90], ["pc", "PC本体", "My PC", 85], ["videos", "動画一覧", "My videos", 80], ["gear", "機材", "Gear", 70], ["furn", "家具", "Furniture", 60],
   ["place", "配置", "Place", 50], ["agency", "事務所", "Agency", 40], ["travel", "移動", "Travel", 30], ["lang", "Language / 言語", "Language / 言語", 20]
 ]
 function dirtyShop(p, ...cats) { for (const c of cats) p.shopDirty.add(c) }
@@ -1430,7 +1808,26 @@ const SHOP = {
       ["info", btn("circle-info", T("現在のステータス", "Your stats"), T("再生数 +", "Views +") + cut(G.view * 100, 1) + "%  " + T("登録者 +", "Subs +") + cut(G.sub * 100, 1) + "%  " + T("バズ率 +", "Viral +") + cut(G.viral * 100, 1) + "%\n"
         + T("収益 +", "Income +") + cut(G.rev * 100, 1) + "%  " + T("編集の成功判定 ", "Edit zone ") + cut(zoneSize(p) * 100, 1) + "%", T("更新", "Refresh"), { sortPriority: 1 })]
     ]
+    const now = THUMBS[p.misc.th], names = [now].concat(THUMBS.filter((x) => x !== now)).map((x) => T(x[0], x[1]))     /* 今の設定を先頭に出す */
+    a.push(["thumb", btn("image", T("サムネイル: ", "Thumbnail: ") + T(now[0], now[1]), THUMBS.map((x) => T(x[0], x[1]) + ": " + T(x[2], x[3])).join("\n"), T("変更", "Change"), { sortPriority: 7, userInput: { type: "dropdown", dropdownOptions: names, shouldResetSelectionOnOptionsChange: true } })])
     if (p.misc.flame) a.push(["sorry", btn("exclamation-triangle", T("[謝罪動画を投稿]", "[Post an apology video]"), T("失った登録者 ", "Recover ") + comma(p.misc.flame.lost) + T("人を回復し、話題性ボーナスも獲得", " lost subs and gain a buzz bonus"), T("投稿する", "Post"), { sortPriority: 10, redDot: true })])
+    return a
+  },
+  pc: (p) => {
+    const T = (a, b) => t(p.id, a, b), m = p.misc.pc, cap = partCap(p), s = p.misc.spon, off = p.pc.st === "off"
+    const a = [
+      ["power", btn("power-off", off ? T("電源を入れる", "Turn on") : T("シャットダウン", "Shut down"), T("起動時間 ", "Startup ") + partVal(p, "ssd") + T("秒。部屋を20秒空けるとスリープします", "s. Sleeps after you leave the room for 20s"), off ? T("起動", "Start") : T("電源を切る", "Turn off"), { sortPriority: 10 })],
+      ["task", btn("desktop", T("タスクマネージャー", "Task manager"), taskInfo(p), T("更新", "Refresh"), { sortPriority: 9 })],
+      ["mail", btn("comment-dots", T("受信メール", "Inbox"), s ? tp(p, SPONSORS[s.c]) + T(" より: 「", ": post a ") + gName(p, s.g) + T("」の動画で追加報酬 +", " video for a bonus of +") + comma(s.r) + T(" コイン", " coins") : T("新しい企業案件はありません", "No sponsor deals right now"), s ? T("断る", "Decline") : T("更新", "Refresh"), { sortPriority: 8, redDot: !!s })],
+      ["data", btn("ranking-star", T("チャンネル分析", "Channel analytics"), analytics(p), T("チャットに表示", "Show in chat"), { sortPriority: 7 })]
+    ]
+    const eff = { cpu: (v) => T("書き出し時間 ", "Render time ") + Math.round(v * 100) + "%", gpu: (v) => T("画質で再生数と配信視聴者 +", "Views and live viewers +") + Math.round(v * 100) + "%", ram: (v) => T("編集判定 +", "Edit zone +") + cut(v * 100, 1) + "%", ssd: (v) => T("起動 ", "Startup ") + v + T("秒、アップロード時間 ", "s, upload time ") + Math.round((0.4 + v / 10) * 100) + "%" }
+    Object.keys(PARTS).forEach((k, i) => {
+      const d = PARTS[k], lv = m[k], full = lv >= 5, lock = !full && lv >= cap, line = (n) => partSpec(p, k, n) + "  " + eff[k](d.v[n - 1])
+      const o = btn(d.img, T(d.jp, d.en) + " Lv" + lv + (full ? " (MAX)" : ""), T("現在: ", "Now: ") + line(lv) + (full ? "" : "\n" + T("次: ", "Next: ") + line(lv + 1)) + (lock ? "\n" + T("PC本体を Lv", "Needs PC Lv") + lv + T(" にすると取り付け可能", "") : ""), full ? T("上限です", "Max") : lock ? T("取り付け不可", "Locked") : T("交換", "Upgrade"), { sortPriority: 6 - i, canBuy: !full && !lock })
+      if (o.canBuy) { o.cost = PART_PRICE[lv + 1]; o.currency = CUR }
+      a.push([k, o])
+    })
     return a
   },
   videos: (p) => {
@@ -1440,7 +1837,7 @@ const SHOP = {
       + T("直近 ", "Last ") + p.vids.length + T("本: 高評価 ", " videos: likes ") + comma(sum("l")) + T("  低評価 ", "  dislikes ") + comma(sum("d")) + T("  コメント ", "  comments ") + comma(sum("c")), T("チャットに表示", "Show in chat"), { sortPriority: 100000 })]]
     for (const v of p.vids) {
       const L = videoLines(p, v)
-      a.push(["v" + v.n, btn(v.f & FLAG.flame ? "exclamation-triangle" : v.g === 4 ? "comment-dots" : ["person-running", "Bread", "skull", "gamepad"][v.g], L[0][0], L.slice(1).map((l) => l[0]).join("\n"), T("チャットに表示", "Show in chat"), { sortPriority: Math.min(99999, v.n) })])
+      a.push(["v" + v.n, btn(v.f & FLAG.flame ? "exclamation-triangle" : GENRES[v.g].icon, L[0][0], L.slice(1).map((l) => l[0]).join("\n"), T("チャットに表示", "Show in chat"), { sortPriority: Math.min(99999, v.n) })])
     }
     return a
   },
@@ -1482,8 +1879,7 @@ const SHOP = {
   travel: (p) => {
     const T = (a, b) => t(p.id, a, b)
     return [["home", btn("house", T("自分の部屋", "My room"), "!home", T("移動", "Go"), { sortPriority: 9 })], ["town", btn("store", T("街の広場", "Town plaza"), "!town", T("移動", "Go"), { sortPriority: 8 })]].concat(
-      [["person-running", "高いカメラほど高レア", "Higher cameras, rarer footage"], ["Bread", "40秒で食材を集めて撮影", "Collect food in 40s, then film"], ["skull", "迷路の奥で撮影して脱出", "Film deep in the maze and escape"], ["gamepad", "3ステージのクリック勝負", "Three clicking stages"]]
-        .map((x, g) => ["g" + g, btn(x[0], gName(p, g), T(x[1], x[2]), T("移動", "Go"), { sortPriority: 7 - g })]))
+      PLAY.map((g, i) => ["g" + g, btn(GENRES[g].icon, (i + 1) + ". " + tp(p, GENRES[g].place), gName(p, g) + "\n" + tp(p, GENRES[g].how), T("移動", "Go"), { sortPriority: 7 - i })]))
   }
 }
 function shopItems(p, cat) {
@@ -1511,10 +1907,23 @@ function handleBuy(p, cat, key, input) {
   if (!p.loaded || !p.lang) return
   if (cat === "gear" || cat === "furn") { if (ITEMS[key]) buyItem(p, key); return }
   if (cat === "create") {
-    if (key === "short" || key === "long") return startEdit(p, key, input)
-    if (key === "live") return startLive(p)
-    if (key === "sorry") return apologize(p)
+    if (key === "short" || key === "long") return withPc(p, () => startEdit(p, key, input))
+    if (key === "live") return withPc(p, () => startLive(p))
+    if (key === "sorry") return withPc(p, () => apologize(p))
+    if (key === "thumb") {
+      const n = THUMBS.findIndex((x) => x[0] === input || x[1] === input)
+      p.misc.th = n >= 0 ? n : p.misc.th
+      mark(p, "misc")
+      say(p, "サムネイル: " + THUMBS[p.misc.th][0], "Thumbnail: " + THUMBS[p.misc.th][1], "#7CFC8A")
+    }
     return dirtyShop(p, "create")
+  }
+  if (cat === "pc") {
+    if (PARTS[key]) return buyPart(p, key)
+    if (key === "power") return p.pc.st === "off" ? withPc(p, () => call("openShop", p.id, false, "pc")) : pcOff(p)
+    if (key === "mail" && p.misc.spon) return declineSpon(p)
+    if (key === "data") call("sendMessage", p.id, analytics(p), { color: "#6EC6FF" })
+    return dirtyShop(p, "pc")
   }
   if (cat === "videos") {
     if (key === "total") return showVideos(p)
@@ -1555,11 +1964,9 @@ function hud(p, now) {
   row(T("コイン", "Coins"), fmt(p, p.coins - hidden(p, "coins")), "#FFB347")
   row(T("事務所", "Agency"), r ? r.n + (agencyBonus(p) ? " +15%" : "") : T("なし", "None"))
   row(T("トレンド", "Trend"), gName(p, g) + " x2.0 (" + clock(trendLeft(now)) + ")", GENRES[g].color)
-  L.push(st(T("素材", "Footage") + ":\n", "#AAAAAA", 13))
-  for (let i = 0; i < 4; i++) {
-    const m = p.mats[i].map((n, j) => (n ? RARES[j].n + n : "")).filter(Boolean).join(" ")
-    L.push(st("  " + gName(p, i) + " " + (m || "-") + "\n", m ? GENRES[i].color : "#777777", 12))
-  }
+  const have = PLAY.filter((g) => p.mats[g].some((n) => n))     /* ジャンルが多いので持っている物だけ出す */
+  L.push(st(T("素材", "Footage") + ": " + (have.length ? "" : T("なし", "None")) + "\n", "#AAAAAA", 13))
+  for (const g of have) L.push(st("  " + gName(p, g) + " " + p.mats[g].map((n, j) => (n ? RARES[j].n + n : "")).filter(Boolean).join(" ") + "\n", GENRES[g].color, 12))
   const s = p.misc.spon
   row(T("企業案件", "Sponsor"), s ? gName(p, s.g) + " +" + fmt(p, s.r) + " (" + clock(s.exp - now) + ")" : T("なし", "None"), s ? "#7CFC8A" : null)
   row(T("部屋", "Room"), p.room >= 0 ? "No." + (p.room + 1) : T("空き待ち", "Waiting"))
@@ -1606,7 +2013,7 @@ function join(id) {
     id, db: String(call("getPlayerDbId", id) || id), name: String(call("getEntityName", id) || "Player"), lang: null, loaded: false, tries: 0, nextLoad: 0,
     room: -1, subs: 0, coins: 0, totalViews: 0, videos: 0, shields: 0, mats: newMats(), items: [], vids: [], misc: {}, ag: null,
     dirty: new Set(), dirtyAt: 0, vlogLast: {}, shop: {}, catLang: {}, shopDirty: new Set(), shopOpen: false, cd: {}, run: null, edit: null, live: null, rev: null, qte: null, req: null,
-    nextPost: 0, nextSpon: nowMs() + rnd(45, 90) * 1000, lastAct: 0, clickLock: 0, lowerEnd: 0
+    pc: { st: "off", away: 0 }, job: null, nextSpon: nowMs() + rnd(45, 90) * 1000, lastAct: 0, clickLock: 0, lowerEnd: 0
   }
   P[id] = p
   call("setClientOptions", id, { invincible: true, fallDamage: false, canCraft: false, canSeeNametagsThroughWalls: false, showKillfeed: false })
@@ -1619,7 +2026,7 @@ function tryLoad(p) {
     logErr("load", e)
     if (++p.tries < 5) return
     p.noSave = true; p.loaded = true; p.items = [{ t: "pc", lv: 1, u: 6, v: 9 }]; p.coins = CFG.startCoins
-    p.misc = { tut: 0, flame: null, spon: null, collab: null }
+    p.misc = { tut: 0, flame: null, spon: null, collab: null, th: 0, pc: { cpu: 1, gpu: 1, ram: 1, ssd: 1 } }
     say(p, "セーブデータを読み込めませんでした。今回の進行は保存されません。入り直してください", "Your save could not be loaded. Progress will not be saved. Please rejoin", "#FF6666")
   }
   if (p.isNew && !p.noSave) mark(p, "coins", "items", "misc")
@@ -1654,7 +2061,7 @@ function setupUi(p) {
     { id: "home", icon: "house", keycode: "KeyH", description: T("自分の部屋へ", "My room") }, { id: "town", icon: "store", keycode: "KeyJ", description: T("街へ", "Town") },
     { id: "collab", icon: "user-group", keycode: "KeyK", description: T("コラボ申込", "Collab") }, { id: "menu", icon: "shopping-cart", keycode: "KeyL", description: T("メニュー", "Menu") }
   ])
-  dirtyShop(p, "create", "videos", "gear", "furn", "place", "agency", "travel", "lang")
+  dirtyShop(p, "create", "pc", "videos", "gear", "furn", "place", "agency", "travel", "lang")
   showAllLabels(p)
 }
 function enter(p) {
@@ -1662,7 +2069,7 @@ function enter(p) {
   agJoinSync(p)
   leaderVals(p)
   if (W.ready) goHome(p)
-  else if (W.checked && isAdmin(p)) say(p, "街がまだありません。!buildworld で自動建築できます", "The town is not built yet. Run !buildworld", "#FFD700")
+  else if (W.checked && isAdmin(p)) askTown(p)
   else if (W.checked) say(p, "街の準備ができるまでお待ちください", "Please wait until the town is ready", "#FFD700")
   big(p, "YOUTUBER SIM", "YOUTUBER SIM", "#FF4444", 2500)
   say(p, "ようこそ " + p.name + " さん。コマンド一覧は !help", "Welcome " + p.name + ". Type !help for commands", "#FFFFFF")
@@ -1673,7 +2080,7 @@ function enter(p) {
 function setTut(p, n) { p.misc.tut = n; mark(p, "misc"); laterFor(p, 2500, () => tutHint(p)) }
 function tutHint(p) {
   const n = p.misc.tut
-  if (n === 0) say(p, "[手順1] J で街へ行き、4つのロケ地のどれかで素材を撮影しよう", "[Step 1] Press J for town and film footage at any of the 4 spots", "#7CFC8A")
+  if (n === 0) say(p, "[手順1] J で街へ行き、8つのロケ地のどれかで素材を撮影しよう", "[Step 1] Press J for town and film footage at any of the 8 spots", "#7CFC8A")
   if (n === 1) say(p, "[手順2] H で部屋に戻り、PCを操作して動画を編集・投稿しよう", "[Step 2] Press H to go home, then use your PC to edit and post", "#7CFC8A")
   if (n === 2) say(p, "[手順3] L のメニューから機材を買い、「配置」で部屋に置いて強化しよう", "[Step 3] Press L, buy gear, then put it in your room with Place", "#7CFC8A")
   if (n === 3) { say(p, "チュートリアル完了。登録者10万人で銀の盾が飾られます", "Tutorial done. Reach 100,000 subs for the Silver Award", "#FFD700"); p.misc.tut = 4; mark(p, "misc") }
@@ -1682,6 +2089,7 @@ function leave(id) {
   const p = P[id]
   if (!p) return
   if (p.edit) { const e = p.edit; p.edit = null; commitVideo(p, e) }     /* 編集中に抜けても素材を無駄にしない */
+  if (p.job) { const e = p.job.e; p.job = null; commitVideo(p, e) }
   if (p.live) endLive(p)
   p.rev = null
   const r = agOf(p)
@@ -1710,9 +2118,7 @@ function interact(p, info) {
     case "pc":
       if (rooms[info.r].owner !== p.id) return say(p, "これは他の人のPCです", "This is someone else's PC", "#FFB347")
       if (p.edit || p.live) return
-      dirtyShop(p, "create"); tickShop(p)
-      sound(p, "uiClick")
-      return call("openShop", p.id, false, "create")
+      return withPc(p, () => { dirtyShop(p, "create", "pc"); sound(p, "uiClick"); call("openShop", p.id, false, "create") })
     case "ch": return startChallenge(p)
     case "chcam": return shootChallenge(p, info.i)
     case "ck": return startCooking(p)
@@ -1720,6 +2126,11 @@ function interact(p, info) {
     case "hr": return startHorror(p)
     case "hrcam": return shootHorror(p)
     case "gm": return startGaming(p)
+    case "fish": return startFishing(p)
+    case "dance": return startDance(p)
+    case "race": return startRace(p)
+    case "lab": return startLab(p)
+    case "flask": return pickFlask(p, info.i)
     case "guide": return help(p)
   }
 }
@@ -1740,7 +2151,7 @@ function act(id, x, y, z, eid) {
 /* ============================ チャットコマンド ============================ */
 function help(p) {
   const L = [
-    ["!home 自室 / !town 街 / !go 1-4 ロケ地 / !shop メニュー", "!home my room / !town plaza / !go 1-4 film spots / !shop menu"],
+    ["!home 自室 / !town 街 / !go 1-8 ロケ地 / !shop メニュー", "!home my room / !town plaza / !go 1-8 film spots / !shop menu"],
     ["!videos 動画一覧 / !video 番号 詳細 / !rank ランキング / !stats 機材効果", "!videos list / !video <n> details / !rank rankings / !stats gear effects"],
     ["!items 所持家具 / !place 番号 [スロット番号|here] 配置 / !store 番号 収納", "!items owned / !place <n> [slot|here] / !store <n>"],
     ["!collab 近くの人とコラボ / !accept 承諾 / !deny 拒否 / !lang jp|en 言語", "!collab with someone near / !accept / !deny / !lang jp|en"],
@@ -1758,7 +2169,7 @@ function command(p, text) {
     case "help": return help(p)
     case "home": return goHome(p)
     case "town": case "hub": return goTown(p)
-    case "go": { const n = parseInt(rest, 10); if (n >= 1 && n <= 4) return goSpot(p, n - 1); return say(p, "!go 1 アスレチック / 2 レストラン / 3 お化け屋敷 / 4 ゲームセンター", "!go 1 obby / 2 restaurant / 3 haunted house / 4 arcade", "#FFB347") }
+    case "go": { const n = parseInt(rest, 10); if (PLAY[n - 1] !== undefined) return goSpot(p, PLAY[n - 1]); return say(p, "!go " + PLAY.map((g, i) => (i + 1) + " " + GENRES[g].place[0]).join(" / "), "!go " + PLAY.map((g, i) => (i + 1) + " " + GENRES[g].place[1]).join(" / "), "#FFB347") }
     case "shop": case "menu": return call("openShop", p.id, false)
     case "videos": return showVideos(p)
     case "video": {
@@ -1812,7 +2223,7 @@ function agencyCmd(p, s, arg) {
 function dev(p, k, n) {
   if (k === "coins" && n >= 0) { p.coins = n; mark(p, "coins"); syncCoins(p) }
   else if (k === "subs" && n >= 0) { p.subs = n; mark(p, "subs"); checkAwards(p) }
-  else if (k === "mats") { for (let g = 0; g < 4; g++) for (let r = 0; r < 4; r++) p.mats[g][r] = Math.min(CFG.matCap, p.mats[g][r] + 3); mark(p, "mats") }
+  else if (k === "mats") { for (const g of PLAY) for (let r = 0; r < 4; r++) p.mats[g][r] = Math.min(CFG.matCap, p.mats[g][r] + 3); mark(p, "mats") }
   else return say(p, "!dev coins 数値 / !dev subs 数値 / !dev mats", "!dev coins <n> / !dev subs <n> / !dev mats", "#FFB347")
   dirtyShop(p, "create", "gear", "furn")
   say(p, "変更しました", "Done", "#7CFC8A")
@@ -1857,6 +2268,8 @@ const mazeCell = (c) => [CFG.spots.horror.min[0] + c[0] * 3 + 1, 1, CFG.spots.ho
 /* 建築手順を [最小, 最大, ブロック] の列で返す。すべて街の相対座標 */
 function plan() {
   const ops = [], check = { rooms: [], spots: [] }
+  /* 建てた直後はまだ読み込まれているので、確認もその場で行う */
+  const verify = (kind, list) => { check[kind].push(list); ops.push({ kind, list }) }
   const R = (x1, y1, z1, x2, y2, z2, b) => {
     const lo = [Math.min(x1, x2), Math.min(y1, y2), Math.min(z1, z2)], hi = [Math.max(x1, x2), Math.max(y1, y2), Math.max(z1, z2)]
     for (let x = lo[0]; x <= hi[0]; x += 16) for (let y = lo[1]; y <= hi[1]; y += 8) for (let z = lo[2]; z <= hi[2]; z += 16)
@@ -1866,29 +2279,30 @@ function plan() {
   const walls = (x1, z1, x2, z2, y1, y2, b) => { R(x1, y1, z1, x2, y2, z1, b); R(x1, y1, z2, x2, y2, z2, b); R(x1, y1, z1, x1, y2, z2, b); R(x2, y1, z1, x2, y2, z2, b) }
 
   /* 地面 -> 空間を空ける -> 外周の見えない壁 */
-  R(-41, -1, -51, 41, -1, 39, "Smooth Stone")
-  R(-41, 0, -51, 41, 0, 39, "Grass Block")
-  R(-41, 1, -51, 41, 27, 39, "Air")
-  walls(-41, -51, 41, 39, 1, 5, "Invisible Solid")
+  const X = AREA.x, Z = AREA.z
+  R(X[0], -1, Z[0], X[1], -1, Z[1], "Smooth Stone")
+  R(X[0], 0, Z[0], X[1], 0, Z[1], "Grass Block")
+  R(X[0], 1, Z[0], X[1], AREA.y[1], Z[1], "Air")
+  walls(X[0], Z[0], X[1], Z[1], 1, 5, "Invisible Solid")
 
   /* 通りと広場 */
   R(-40, 0, 20, 40, 0, 26, "Gray Concrete")
   for (let x = -38; x <= 38; x += 4) R(x, 0, 23, x + 1, 0, 23, "White Concrete")
   R(3, 0, 9, 9, 0, 19, "Smooth Stone")
-  R(-15, 0, -50, 15, 0, 8, "Smooth Stone")
-  R(-2, 0, -50, 14, 0, 8, "Light Gray Concrete")
+  R(-15, 0, -110, 15, 0, 8, "Smooth Stone")
+  R(-2, 0, -110, 14, 0, 8, "Light Gray Concrete")
   for (const x of [-36, -21, -8, 6, 21, 36]) for (const z of [20, 26]) { if (x === 6 && z === 20) continue; R(x, 1, z, x, 3, z, "Pine Fence"); B(x, 4, z, "Glow Lamp") }
-  for (const p of [[-12, 5], [14, 5], [-12, -14], [14, -14], [-12, -24], [14, -24], [-12, -40], [14, -40]]) { R(p[0], 1, p[1], p[0], 3, p[1], "Pine Fence"); B(p[0], 4, p[1], "Glow Lamp") }
-  for (const p of [[-8, 4], [-8, -14], [-8, -28], [-8, -38]]) {
+  for (const p of [[-12, 5], [14, 5], [-12, -14], [14, -14], [-12, -24], [14, -24], [-12, -40], [14, -40], [-12, -56], [14, -56], [-12, -72], [14, -72], [-12, -86], [14, -86], [-12, -102], [14, -102]]) { R(p[0], 1, p[1], p[0], 3, p[1], "Pine Fence"); B(p[0], 4, p[1], "Glow Lamp") }
+  for (const p of [[-8, 4], [-8, -14], [-8, -28], [-8, -38], [-8, -52], [-8, -66], [-8, -80], [-8, -94]]) {
     R(p[0] - 2, 4, p[1] - 2, p[0] + 2, 5, p[1] + 2, "Maple Leaves"); R(p[0] - 1, 6, p[1] - 1, p[0] + 1, 6, p[1] + 1, "Maple Leaves"); R(p[0], 1, p[1], p[0], 4, p[1], "Maple Log")
   }
   /* 噴水 */
   R(1, 0, -26, 7, 0, -20, "Smooth Stone"); walls(1, -26, 7, -20, 1, 1, "Block of Quartz"); R(2, 1, -25, 6, 1, -21, "Water"); R(4, 1, -23, 4, 3, -23, "Block of Quartz"); B(4, 4, -23, "Glow Lamp")
   /* 街並み */
   for (const b of [[-13, -5, "Orange Concrete", 9, "Yellow Neon"], [-4, 4, "Light Blue Concrete", 13, "Red Neon"], [5, 13, "Pink Concrete", 10, "Cyan Neon"]]) {
-    R(b[0], 1, -50, b[1], b[3], -45, b[2])
-    for (let y = 3; y < b[3] - 1; y += 3) R(b[0] + 1, y, -45, b[1] - 1, y + 1, -45, "Light Blue Glass")
-    R(b[0] + 1, b[3], -45, b[1] - 1, b[3], -45, b[4])
+    R(b[0], 1, -110, b[1], b[3], -105, b[2])
+    for (let y = 3; y < b[3] - 1; y += 3) R(b[0] + 1, y, -105, b[1] - 1, y + 1, -105, "Light Blue Glass")
+    R(b[0] + 1, b[3], -105, b[1] - 1, b[3], -105, b[4])
   }
   /* 掲示板と案内の土台 */
   for (const x of [1, 11]) { R(x - 1, 1, -5, x + 1, 1, -5, "Block of Quartz"); R(x - 1, 2, -5, x + 1, 4, -5, "Black Concrete") }
@@ -1901,7 +2315,7 @@ function plan() {
     Q(0, 6, 0, 12, 6, 10, "Smooth Stone"); Q(0, 5, 0, 12, 5, 0, c.accent)
     Q(5, 1, 0, 7, 3, 0, "Air"); Q(1, 2, 0, 3, 3, 0, "Glass"); Q(9, 2, 0, 11, 3, 0, "Glass")
     for (const p of [[3, 3], [9, 3], [3, 7], [9, 7]]) Q(p[0], 6, p[1], p[0], 6, p[1], "Glow Lamp")
-    check.rooms.push([[roomRel(r, 6, 5, 10), c.accent], [roomRel(r, 6, 0, 5), "Maple Wood Planks"], [roomRel(r, 6, 2, 0), "Air"], [roomRel(r, 0, 2, 5), "White Concrete"]])
+    verify("rooms", [[roomRel(r, 6, 5, 10), c.accent], [roomRel(r, 6, 0, 5), "Maple Wood Planks"], [roomRel(r, 6, 2, 0), "Air"], [roomRel(r, 0, 2, 5), "White Concrete"]])
   })
 
   /* 1. アスレチック */
@@ -1916,7 +2330,7 @@ function plan() {
     else if (i < 11) R(p[0], y, p[2], p[0] + 1, y, p[2] + 1, colors[i % 5])
     else B(p[0], y, p[2], colors[i % 5])
   }
-  check.spots.push([[[A.center[0], 20, A.center[1]], "White Concrete"], [stepPos(21).map((v, i) => (i === 1 ? v - 1 : v)), "Block of Quartz"]])
+  verify("spots", [[[A.center[0], 20, A.center[1]], "White Concrete"], [stepPos(21).map((v, i) => (i === 1 ? v - 1 : v)), "Block of Quartz"]])
 
   /* 2. レストラン */
   const K = CFG.spots.cooking
@@ -1929,7 +2343,7 @@ function plan() {
   R(20, 1, 0, 27, 1, 0, "Kitchen Worktop"); R(33, 1, 0, 38, 1, 0, "Kitchen Worktop"); B(24, 1, 0, "Hob Boiling"); B(36, 1, 0, "Hob Frying")
   for (const x of [20, 28, 36]) for (const z of [-19, -10, -2, 5]) B(x, 6, z, "Glow Lamp")
   B(K.cam[0], 1, K.cam[2], "Maple Fence")
-  check.spots.push([[[16, 4, 0], "Bricks"], [[24, 1, -8], "Kitchen Worktop"], [[16, 2, -8], "Air"]])
+  verify("spots", [[[16, 4, 0], "Bricks"], [[24, 1, -8], "Kitchen Worktop"], [[16, 2, -8], "Air"]])
 
   /* 3. お化け屋敷（迷路） */
   const H = CFG.spots.horror, hx = H.min[0], hz = H.min[1]
@@ -1946,7 +2360,7 @@ function plan() {
   R(hx + 24, 6, hz + 2, hx + 24, 7, hz + 22, "Darkstone Bricks"); R(hx + 24, 7, hz + 9, hx + 24, 7, hz + 15, "Purple Neon")
   const hc = mazeCell(H.camCell)
   B(hc[0], 1, hc[2], "Maple Fence")
-  check.spots.push([[[hx, 2, hz], "Cracked Darkstone Bricks"], [[hx + 24, 2, hz + H.enterRow * 3 + 1], "Air"], [[hx + 5, 5, hz + 5], "Darkstone Bricks"]])
+  verify("spots", [[[hx, 2, hz], "Cracked Darkstone Bricks"], [[hx + 24, 2, hz + H.enterRow * 3 + 1], "Air"], [[hx + 5, 5, hz + 5], "Darkstone Bricks"]])
 
   /* 4. ゲームセンター */
   const G = CFG.spots.gaming
@@ -1957,7 +2371,61 @@ function plan() {
   for (const x of G.cabinets) { R(x - 1, 1, G.cabZ - 1, x + 1, 3, G.cabZ - 1, "Black Concrete"); R(x, 1, G.cabZ, x, 1, G.cabZ, "Purple Concrete"); R(x - 1, 4, G.cabZ - 1, x + 1, 4, G.cabZ - 1, "Purple Neon") }
   R(24, 0, -34, 38, 0, -29, "Bowling Alley Floor"); for (const x of [26, 31, 36]) B(x, 1, -29, "Coloured Wheel")
   for (const x of [20, 28, 36]) for (const z of [-44, -36, -30]) B(x, 6, z, "Glow Lamp")
-  check.spots.push([[[40, 3, -40], "Blue Concrete"], [[G.cabinets[0], 3, G.cabZ - 1], "Black Concrete"], [[16, 2, -38], "Air"]])
+  verify("spots", [[[40, 3, -40], "Blue Concrete"], [[G.cabinets[0], 3, G.cabZ - 1], "Black Concrete"], [[16, 2, -38], "Air"]])
+
+  /* 5. 釣り桟橋 */
+  const F = CFG.spots.travel, fz = F.rod[2]
+  R(-40, 0, -80, -16, 0, -56, "Sand"); R(-40, -1, -80, -23, -1, -56, "Sand"); R(-40, 0, -80, -23, 0, -56, "Water")
+  R(-39, 0, fz - 1, -16, 0, fz + 1, "Palm Wood Planks")
+  for (let x = -38; x <= -23; x += 5) for (const z of [fz - 2, fz + 2]) { R(x, -1, z, x, 1, z, "Palm Log"); B(x, 2, z, "Glow Lamp") }
+  for (const q of [[-19, -59], [-20, -76]]) {
+    R(q[0] - 2, 6, q[1], q[0] + 2, 6, q[1], "Palm Leaves"); R(q[0], 6, q[1] - 2, q[0], 6, q[1] + 2, "Palm Leaves"); R(q[0] - 1, 7, q[1] - 1, q[0] + 1, 7, q[1] + 1, "Palm Leaves"); R(q[0], 1, q[1], q[0], 6, q[1], "Palm Log")
+  }
+  for (const q of [[-19, -64, "Red Concrete"], [-19, -72, "Light Blue Concrete"]]) { R(q[0], 1, q[1], q[0], 2, q[1], "Palm Fence"); R(q[0] - 1, 3, q[1] - 1, q[0] + 1, 3, q[1] + 1, "White Concrete"); R(q[0] - 1, 3, q[1], q[0] + 1, 3, q[1], q[2]); R(q[0], 3, q[1] - 1, q[0], 3, q[1] + 1, q[2]) }
+  R(-40, 0, -80, -35, 0, -75, "Sand")     /* 灯台 */
+  for (let y = 1; y < 13; y += 3) R(-39, y, -79, -36, y + 2, -76, y % 2 ? "White Concrete" : "Red Concrete")
+  R(-40, 13, -80, -35, 13, -75, "Smooth Stone"); R(-39, 14, -79, -36, 15, -76, "Yellow Neon"); R(-39, 16, -79, -36, 16, -76, "Red Concrete")
+  verify("spots", [[[-30, 0, fz], "Palm Wood Planks"], [[-30, 0, fz + 6], "Water"], [[-37, 14, -78], "Yellow Neon"]])
+
+  /* 6. ライブステージ */
+  const D = CFG.spots.music.pad, sx = D[0], sz = D[1]
+  R(16, 0, -80, 40, 0, -56, "Gray Concrete"); R(17, 0, -69, 39, 0, -57, "Black Concrete")
+  R(sx - 5, 1, sz - 2, sx + 10, 1, sz + 6, "Black Concrete")
+  for (let i = 0; i < 9; i++) { const x = sx + (i % 3) * 2, z = sz + Math.floor(i / 3) * 2; R(x, 1, z, x + 1, 1, z + 1, i % 2 ? "Light Gray Concrete" : "White Concrete") }
+  R(sx - 5, 1, sz + 6, sx + 10, 1, sz + 6, "Purple Neon")
+  R(sx - 5, 2, sz - 3, sx + 10, 9, sz - 3, "Black Concrete"); R(sx - 2, 4, sz - 3, sx + 7, 8, sz - 3, "Purple Neon"); R(sx - 1, 5, sz - 3, sx + 6, 7, sz - 3, "Pink Neon")     /* 大型スクリーン */
+  for (const x of [sx - 5, sx + 10]) { R(x, 2, sz + 5, x, 9, sz + 5, "Block of Iron"); R(x, 9, sz - 2, x, 9, sz + 5, "Block of Iron"); R(x, 2, sz - 2, x, 6, sz - 1, "Black Concrete"); B(x, 3, sz - 1, "Cyan Neon"); B(x, 5, sz - 1, "Cyan Neon") }
+  R(sx - 5, 9, sz + 5, sx + 10, 9, sz + 5, "Block of Iron"); for (let x = sx - 3; x <= sx + 9; x += 4) B(x, 8, sz + 5, "Glow Lamp")
+  for (const z of [-66, -62, -58]) for (let x = 24; x <= 38; x += 5) R(x, 1, z, x + 2, 1, z, "Maple Wood Planks")     /* 客席 */
+  verify("spots", [[[sx + 2, 1, sz + 2], "White Concrete"], [[sx, 6, sz - 3], "Pink Neon"], [[sx - 5, 1, sz], "Black Concrete"]])
+
+  /* 7. 陸上トラック */
+  const TR = CFG.spots.sports
+  R(-40, 0, -108, -16, 0, -84, "Red Baked Clay"); R(-37, 0, -105, -19, 0, -87, "Lime Concrete")
+  for (let x = -37; x <= -19; x += 6) R(x, 0, -105, Math.min(x + 2, -19), 0, -87, "Green Concrete")
+  walls(-37, -105, -19, -87, 1, 1, "Pine Fence"); R(-28, 0, -105, -28, 0, -87, "White Concrete")
+  R(-18, 0, TR.gates[0][2], -16, 0, TR.gates[0][2], "Yellow Concrete")
+  for (const z of [-101, -90]) R(-18, 1, z, -16, 1, z, "White Concrete")
+  for (const z of [-101, -96, -91]) R(-40, 1, z, -38, 1, z, "White Concrete")
+  for (const x of [-24, -32]) { R(x, 1, -108, x, 1, -106, "White Concrete"); R(x, 1, -86, x, 1, -84, "White Concrete") }
+  for (const x of [-19, -15]) R(x, 1, TR.gates[0][2], x, 5, TR.gates[0][2], "Block of Iron")
+  R(-19, 5, TR.gates[0][2], -15, 5, TR.gates[0][2], "Yellow Neon")
+  R(-38, 1, -83, -18, 1, -82, "Light Blue Concrete"); R(-38, 2, -82, -18, 2, -82, "Light Blue Concrete")     /* 観客席 */
+  for (const q of [[-37, -87], [-19, -87], [-37, -105], [-19, -105]]) { R(q[0], 1, q[1], q[0], 7, q[1], "Block of Iron"); B(q[0], 8, q[1], "Glow Lamp") }
+  verify("spots", [[[-39, 0, -98], "Red Baked Clay"], [[-17, 0, TR.gates[0][2]], "Yellow Concrete"], [[-39, 1, -96], "White Concrete"]])
+
+  /* 8. 研究所 */
+  const Lb = CFG.spots.science, cz = Lb.flaskZ
+  R(16, 0, -108, 40, 0, -84, "White Concrete")
+  for (let x = 19; x < 40; x += 4) R(x, 0, -107, x, 0, -85, "Light Gray Concrete")
+  walls(16, -108, 40, -84, 1, 5, "White Concrete"); R(16, 6, -108, 40, 6, -84, "Light Gray Concrete"); R(16, 1, -98, 16, 3, -94, "Air"); R(16, 5, -106, 16, 5, -86, "Lime Neon")
+  for (const z of [-105, -91]) R(16, 2, z, 16, 3, z + 3, "Light Blue Glass")
+  R(Lb.flaskX[0] - 2, 1, cz, Lb.flaskX[3] + 2, 1, cz, "Block of Quartz")
+  R(20, 1, -107, 38, 1, -107, "Block of Iron"); for (let x = 20; x <= 38; x += 2) B(x, 2, -107, ["Lime Glass", "Purple Glass", "Orange Glass"][(x / 2) % 3])     /* 薬品棚 */
+  R(34, 1, -95, 37, 1, -92, "Block of Iron"); R(34, 2, -95, 37, 4, -92, "Glass"); R(35, 2, -94, 36, 4, -93, "Cyan Neon"); R(34, 5, -95, 37, 5, -92, "Block of Iron")     /* 実験炉 */
+  for (const x of [22, 27]) { R(x, 1, -87, x + 2, 1, -86, "Block of Iron"); R(x, 2, -86, x + 2, 3, -86, "Black Concrete"); R(x, 3, -86, x + 2, 3, -86, "Lime Neon") }     /* 計測機 */
+  for (const x of [20, 28, 36]) for (const z of [-104, -98, -89]) B(x, 6, z, "Glow Lamp")
+  verify("spots", [[[40, 3, -96], "White Concrete"], [[Lb.flaskX[1], 1, cz], "Block of Quartz"], [[16, 2, -96], "Air"]])
 
   /* 完成の目印は最後に置く。途中で止まった街を完成扱いにしないため */
   ops.push([MARK_POS, MARK_POS, MARK_BLOCK])
@@ -1968,7 +2436,7 @@ function plan() {
 function askBuild(p) {
   if (W.build) return say(p, "すでに建築中です。中止は !buildworld stop", "Already building. Use !buildworld stop to cancel", "#FFB347")
   let used = false
-  if (!W.ready) for (let x = -40; x <= 40 && !used; x += 10) for (let z = -50; z <= 38 && !used; z += 11) for (const y of [1, 12, 24]) {
+  if (!W.ready) for (let x = -40; x <= 40 && !used; x += 10) for (let z = AREA.z[0] + 1; z <= 38 && !used; z += 11) for (const y of [1, 12, 24]) {
     const b = call("getBlock", ...abs([x, y, z]))
     if (b && b !== "Air" && b !== "Unloaded") { used = true; break }
   }
@@ -1980,11 +2448,11 @@ function startBuild(p) {
   if (W.build) return
   for (const id in P) if (P[id].run) cancelRun(P[id], true)
   for (const e of [...meshSet]) rmMesh(e)
-  boards.length = 0; W.food.length = 0; W.roomSigns.length = 0; jobs.length = 0
+  boards.length = 0; W.food.length = 0; W.pads.length = 0; W.roomSigns.length = 0; jobs.length = 0
   for (const r of rooms) { r.mesh = {}; r.cur = null; r.dirty = true }
   W.ready = false
   const pl = plan()
-  W.build = { ops: pl.ops, check: pl.check, i: 0, by: p.id, pct: 0, wait: 0, moved: false, tries: 0, skip: 0, t0: nowMs() }
+  W.build = { ops: pl.ops, ok: { rooms: 0, spots: 0 }, i: 0, by: p.id, pct: 0, wait: 0, moved: false, tries: 0, skip: 0, t0: nowMs() }
   say(p, "建築を開始します（" + pl.ops.length + " 手順）。完了するまで移動せずにお待ちください", "Building started (" + pl.ops.length + " steps). Please stay here until it finishes", "#7CFC8A")
   for (const id in P) warp(P[id], mid([CFG.town.spawn[0], 2, CFG.town.spawn[2]]), CFG.town.look)
 }
@@ -1994,6 +2462,7 @@ function stopBuild(p) {
   say(p, "建築を中止しました。再開は !buildworld で最初から行います", "Build cancelled. Run !buildworld to start over", "#FFB347")
 }
 function opLoaded(o) {
+  if (o.kind) return o.list.every((c) => { const b = call("getBlock", ...abs(c[0])); return b !== undefined && b !== "Unloaded" })
   for (const x of [o[0][0], o[1][0]]) for (const y of [o[0][1], o[1][1]]) for (const z of [o[0][2], o[1][2]]) {
     const a = abs([x, y, z])
     if (call("isBlockInLoadedChunk", a[0], a[1], a[2]) !== true) { call("getBlock", a[0], a[1], a[2]); return false }
@@ -2009,10 +2478,11 @@ function tickBuild(now) {
     const o = b.ops[b.i]
     if (!opLoaded(o)) {
       if (!b.wait) b.wait = now
-      if (by && !b.moved && now - b.wait > 2000) { b.moved = true; warp(by, mid([o[0][0], 26, o[0][2]])) }     /* 遠い場所は建築者を近づけて読み込ませる */
+      if (by && !b.moved && now - b.wait > 2000) { b.moved = true; warp(by, mid([(o.kind ? o.list[0][0] : o[0])[0], 26, (o.kind ? o.list[0][0] : o[0])[2]])) }     /* 遠い場所は建築者を近づけて読み込ませる */
       if (now - b.wait > 20000) { b.skip++; next(); continue }
       return
     }
+    if (o.kind) { if (o.list.every((c) => call("getBlock", ...abs(c[0])) === c[1])) b.ok[o.kind]++; next(); continue }
     /* 時間切れで中断された手順は回数だけ増えて残る。3回目からは半分に割って軽くする */
     const d = [0, 1, 2].sort((x, y) => (o[1][y] - o[0][y]) - (o[1][x] - o[0][x]))[0]
     if (++b.tries > 2 && o[1][d] > o[0][d]) {
@@ -2032,10 +2502,9 @@ function tickBuild(now) {
 function finishBuild(now) {
   const b = W.build, by = P[b.by]
   W.build = null
-  const ok = (list) => list.every((c) => call("getBlock", ...abs(c[0])) === c[1])
-  const nr = b.check.rooms.filter(ok).length, ns = b.check.spots.filter(ok).length, good = nr === 10 && ns === 4 && !b.skip
-  if (by) say(by, "建築完了: 部屋 " + nr + "/10、ロケ地 " + ns + "/4、失敗 " + b.skip + " 件（" + Math.round((now - b.t0) / 1000) + "秒）" + (good ? "" : "。もう一度 !buildworld を実行してください"),
-    "Build finished: rooms " + nr + "/10, spots " + ns + "/4, failed steps " + b.skip + " (" + Math.round((now - b.t0) / 1000) + "s)" + (good ? "" : ". Please run !buildworld again"), good ? "#7CFC8A" : "#FF8888")
+  const nr = b.ok.rooms, ns = b.ok.spots, all = PLAY.length, good = nr === 10 && ns === all && !b.skip
+  if (by) say(by, "建築完了: 部屋 " + nr + "/10、ロケ地 " + ns + "/" + all + "、失敗 " + b.skip + " 件（" + Math.round((now - b.t0) / 1000) + "秒）" + (good ? "" : "。もう一度 !buildworld を実行してください"),
+    "Build finished: rooms " + nr + "/10, spots " + ns + "/" + all + ", failed steps " + b.skip + " (" + Math.round((now - b.t0) / 1000) + "s)" + (good ? "" : ". Please run !buildworld again"), good ? "#7CFC8A" : "#FF8888")
   worldReady()
 }
 /* 街が使える状態になった時に1回だけ呼ぶ */
@@ -2050,7 +2519,12 @@ function checkWorld() {
   if (b === undefined || b === "Unloaded") return
   W.checked = true
   if (b === MARK_BLOCK) return worldReady()
-  for (const id in P) if (P[id].loaded && P[id].lang && isAdmin(P[id])) say(P[id], "街がまだありません。!buildworld で自動建築できます", "The town is not built yet. Run !buildworld", "#FFD700")
+  W.old = OLD_MARKS.includes(b)
+  for (const id in P) if (P[id].loaded && P[id].lang && isAdmin(P[id])) askTown(P[id])
+}
+function askTown(p) {
+  if (W.old) say(p, "ロケ地が8か所に増えました。!buildworld で街を建て直してください（セーブデータはそのまま残ります）", "There are 8 film spots now. Run !buildworld to rebuild the town (save data is kept)", "#FFD700")
+  else say(p, "街がまだありません。!buildworld で自動建築できます", "The town is not built yet. Run !buildworld", "#FFD700")
 }
 
 /* ============================ 街のメッシュ（看板・受付・カメラ） ============================ */
@@ -2076,11 +2550,9 @@ function townMeshes() {
     setLabel(e, (p) => "No." + (r + 1) + " " + (own() ? own().name : t(p.id, "空室", "Vacant")), (p) => (own() ? t(p.id, "登録者 ", "Subs ") + fmt(p, own().subs) : ""), null, "#FFD700")
   }))
   /* ロケ地の看板 */
-  const how = [["受付で開始し、高いカメラほど高レア", "Start at the desk. Higher cameras are rarer"], ["40秒で食材を集めて撮影台へ", "Collect food in 40s, then film"],
-               ["迷路の奥で撮影して脱出", "Film deep in the maze and escape"], ["筐体で3ステージ勝負", "Beat 3 stages at a cabinet"]]
-  how.forEach((h, g) => add(() => {
-    const s = CFG.spots[GENRES[g].k].sign, m = mid(s)
-    setLabel(box([m[0], m[1] + 1.6, m[2]], 0.5, 1.2, 0.5, [40, 40, 48], [70, 70, 90], GENRES[g].jp + " / " + GENRES[g].en), T((g + 1) + ". " + GENRES[g].jp, (g + 1) + ". " + GENRES[g].en), T(h[0], h[1]), null, GENRES[g].color)
+  PLAY.forEach((g, i) => add(() => {
+    const G = GENRES[g], m = mid(CFG.spots[G.k].sign), n = (i + 1) + ". "
+    setLabel(box([m[0], m[1] + 1.6, m[2]], 0.5, 1.2, 0.5, [40, 40, 48], [70, 70, 90], G.place[0] + " / " + G.place[1]), T(n + G.place[0] + "（" + G.jp + "）", n + G.place[1] + " (" + G.en + ")"), T(G.how[0], G.how[1]), null, G.color)
   }))
   npc(mid([6, 1, -4]), "general", T("案内係", "Guide"), T("右クリックで遊び方", "Interact for help"), T("遊び方を聞く", "Ask for help"), { k: "guide" }, "#7CFC8A")
   /* 掲示板 */
@@ -2119,6 +2591,25 @@ function townMeshes() {
     const m = mid([x, 2, CFG.spots.gaming.cabZ]), e = box([m[0], m[1] + 0.45, m[2] - 0.2], 1.6, 1.1, 0.5, [15, 15, 22], [60, 130, 255], "GAME")
     setInter(e, { k: "gm" }); setLabel(e, T("ゲーム筐体", "Game cabinet"), null, T("プレイして撮影", "Play and film"), GENRES[3].color)
   })
+  /* 5. 釣り桟橋 */
+  npc(mid(CFG.spots.travel.rod), "farmer_gill", T("釣り名人", "Fishing master"), T("大物ほど高レア", "Bigger fish, rarer footage"), T("釣りを撮影する", "Film fishing"), { k: "fish" }, GENRES[5].color)
+  /* 6. ライブステージ。光るパネルは挑戦中の本人にだけ見せる */
+  npc(mid(CFG.spots.music.start), "tentacle_girl", T("ライブ監督", "Stage director"), T("光るパネルを10回踏む", "Step on 10 glowing panels"), T("ステージに立つ", "Get on stage"), { k: "dance" }, GENRES[6].color)
+  for (let i = 0; i < 9; i++) add(() => {
+    const q = padPos(i), e = box(at(q[0], q[1] + 0.07, q[2]), 1.9, 0.14, 1.9, [255, 120, 210], [255, 90, 200])
+    if (e === null) return
+    W.pads[i] = e
+    call("setTargetedPlayerSettingForEveryone", e, "canAttack", false, true)
+    call("setTargetedPlayerSettingForEveryone", e, "canSee", false, true)
+  })
+  /* 7. 陸上トラック */
+  npc(mid(CFG.spots.sports.start), "trader", T("陸上コーチ", "Track coach"), T("1周のタイムを計測", "One timed lap"), T("レースを始める", "Start the race"), { k: "race" }, GENRES[7].color)
+  /* 8. 研究所 */
+  npc(mid(CFG.spots.science.start), "portal_mage", T("研究員", "Scientist"), T("順番を覚えて調合", "Remember the order and mix"), T("実験を始める", "Start the experiment"), { k: "lab" }, GENRES[8].color)
+  FLASKS.forEach((f, i) => add(() => {
+    const m = mid([CFG.spots.science.flaskX[i], 2, CFG.spots.science.flaskZ]), e = mkMesh("BloxdBlock", { blockName: f[2], size: [0.55, 0.75, 0.55], hideDist: 50 }, [m[0], m[1] + 0.375, m[2]])
+    setInter(e, { k: "flask", i }); setLabel(e, T(f[0], f[1]), null, T("この薬品を入れる", "Add this one"), f[3])
+  }))
 }
 
 /* ============================ メインループ ============================ */
@@ -2161,7 +2652,9 @@ function tickPlayer(p, now, n) {
   if (p.shopDirty.size) tickShop(p)
   if (p.qte && now > p.qte.exp) { call("deleteQTE", p.id, p.qte.id); endQte(p, false) }
   if (p.rev && n % 2 === 0) tickReveal(p, now)
-  if (p.run && n % 4 === 0) { if (p.run.k === "cooking") tickCooking(p, now); else if (p.run.k === "horror") tickHorror(p, now) }
+  if (p.run && n % 4 === 0 && RUN_TICK[p.run.k]) RUN_TICK[p.run.k](p, now)
+  if (p.pc.st === "boot" && n % 4 === 0) tickBoot(p, now)
+  if (p.job && n % 6 === 0) tickJob(p, now)
   if (p.lowerEnd && now > p.lowerEnd) clearLower(p)
   if (n % 20 !== 0) return
   /* ここから下は1秒ごと */
@@ -2174,6 +2667,7 @@ function tickPlayer(p, now, n) {
   if (p.dirtyAt && now - p.dirtyAt > 4000) flush(p)
   if (!p.lang) return
   tickSponsor(p, now)
+  tickPc(p, now)
   hud(p, now)
   leaderVals(p)
   const r = agOf(p)
