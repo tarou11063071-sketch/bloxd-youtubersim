@@ -70,6 +70,7 @@ function makeWorld(opts = {}) {
     if (k === "music" && v !== null && !MUSIC.has(v)) bad("unknown music " + v)
     if (/Colour(Override)?$/.test(k) && v !== null && !/^#[0-9a-f]{6}$/.test(v)) bad("bad colour " + k)
     if (k === "cameraTint" && v !== null && (v.length !== 4 || v.some((c) => c < 0 || c > 1))) bad("bad tint")
+    if (k === "gameCamera") { if (!["default", "fixed"].includes(v.mode)) bad("camera mode"); if (v.mode === "fixed") { v3(v.position, "cam"); v3(v.lookDirection, "cam") } }
     if (k === "customButtons") for (const b of v) { icon(b.icon); text(id, b.description, "button"); if (!/^Key[A-Z]$/.test(b.keycode)) bad("keycode") }
     if (k === "lobbyLeaderboardInfo") for (const c in v) { text(id, v[c].displayName, "lb"); n(v[c].sortPriority, "lb") }
     p.opt[k] = v
@@ -173,7 +174,7 @@ function makeWorld(opts = {}) {
     w.random = M.random
     w.ctx = vm.createContext({ api: w.api, Math: M })
     const src = fs.readFileSync(path.join(__dirname, "..", "index.js"), "utf8")
-    vm.runInContext(src + "\n;globalThis.__g = { CFG, P, rooms, W, AG, meshSet, MAZE, SLOTS, ITEMS, GENRES, RARES, AWARDS, FLAG, inter, stepPos, mazeCell, roomRel, trendAt, PLAY, PARTS, THUMBS, pcModel, pcView, padPos, AREA, makeVideo, publish, gear, cantPlace, zoneSize, placeItem, plan, SHOP, videoLines, flush, abs, mid, footprint, priceOf, cleanName, agencyTop, agSum }", w.ctx, { filename: "index.js" })
+    vm.runInContext(src + "\n;globalThis.__g = { CFG, P, rooms, W, AG, meshSet, MAZE, SLOTS, ITEMS, GENRES, RARES, AWARDS, FLAG, inter, stepPos, mazeCell, roomRel, trendAt, PLAY, SPOTS, GAMES, PRODUCTS, PAGES, VTABS, vStat, vTitle, hotGame, saleGame, gamePrice, fatigue, homeFx, startHome, homeBlock, matList, deskShow, openDesk, closeDesk, matRow, xList, PARTS, THUMBS, pcModel, pcView, padPos, AREA, makeVideo, publish, gear, cantPlace, zoneSize, placeItem, plan, SHOP, videoLines, flush, abs, mid, footprint, priceOf, cleanName, agencyTop, agSum }", w.ctx, { filename: "index.js" })
     w.g = w.ctx.__g
     w.langOf = (id) => (w.g.P[id] ? w.g.P[id].lang : null)
     for (const k of Object.keys(w.ctx)) if (/^(on[A-Z]|tick$|doPer)/.test(k) && k !== "tick" && !F.callbacks.includes(k)) w.violations.push("unknown callback " + k)
@@ -216,6 +217,32 @@ function makeWorld(opts = {}) {
     else w.cb(key, id, false, undefined, undefined, undefined, "Air", e)
     return true
   }
+  /* PCの画面の操作。sit で席に座り、click で名前の合うボタンを（ページを送りながら）押す */
+  w.sit = (id) => {
+    const p = w.g.P[id]
+    if (p.desk) return true
+    const it = p.items.find((i) => i.t === "pc"); w.chat(id, "!home"); w.at(id, w.g.roomRel(p.room, it.u, 1, Math.max(1, it.v - 2))); w.tick(12)
+    w.use(id, (i) => i.k === "pc" && i.r === p.room)
+    for (let i = 0; i < 200 && !p.desk; i++) w.tick()
+    return !!p.desk
+  }
+  w.press = (id, x) => { const d = w.g.P[id].desk; w.tick(6); while (w.now < w.g.P[id].clickLock) w.tick(); if (w.g.P[id].desk !== d || !w.meshes[x.e]) return false; w.cb("onPlayerAltAction", id, undefined, undefined, undefined, "Air", x.e); return true }
+  w.click = (id, re) => {
+    const p = w.g.P[id], D = p.desk
+    if (!D) throw new Error("席に座っていない: " + re)
+    for (let k = 0; k < 12; k++) {
+      const i = D.items.findIndex((q) => re.test(q.t))
+      if (i < 0) throw new Error("ボタンがない " + re + ": " + D.items.map((q) => q.t).join(" / "))
+      const row = D.ui.find((x) => x.k === "row" && D.off + x.i === i)
+      if (row) { const off = !!D.items[i].off; w.press(id, row); return off ? "off" : "ok" }
+      w.press(id, D.ui.find((x) => x.k === "next"))
+    }
+    throw new Error("ページを送っても出ない " + re)
+  }
+  w.nav = (id, ...res) => { w.sit(id); w.tick(6); const p = w.g.P[id]; while (p.desk && p.desk.stack.length) w.press(id, p.desk.ui.find((x) => x.k === "back")); let r; for (const q of res) r = w.click(id, q); return r }
+  w.body = (id) => { const D = w.g.P[id].desk; w.g.deskShow(w.g.P[id]); return w.meshes[D.text.e].seen[id].multilineTextBox.content.map((q) => q.str).join("") }
+  /* 素材と種類を選んで編集を始める */
+  w.make = (id, style, re) => { w.sit(id); w.nav(id, /^(動画編集|Video editor)$/); if (w.g.P[id].desk && !w.g.P[id].desk.items.length) return "cannot"; w.click(id, re || /./); return w.click(id, style === "short" ? /ショート動画を作る|Make a Short/ : /長尺動画を作る|Make a long/) }
   w.at = (id, rel, dy = 0) => { const m = w.g.mid(rel); w.players[id].pos = [m[0], m[1] + dy, m[2]] }
   w.last = (id, re) => (w.msgs[id] || []).slice().reverse().find((m) => re.test(m))
   return w

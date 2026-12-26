@@ -31,6 +31,9 @@ const CFG = {
     perRoom: 32,
     originAtBottom: false /* 家具のメッシュが半分浮いて見える場合だけ true にする */
   },
+  /* PCの画面。camera を false にするとカメラを固定せず、自分の視点のまま操作する。
+     textUp 文字の高さの補正(ブロック) / textSize 文字の大きさの倍率。ゲーム内では管理者の !pctext で変えられる */
+  pcUi: { camera: true, textUp: 0, textSize: 1 },
   build: { perTick: 6 },
 
   eco: {
@@ -110,10 +113,17 @@ const GENRES = [
   { k: "travel", jp: "旅行・アウトドア", en: "Outdoor", color: "#5FE0D0", icon: "Moonfish", place: ["釣り桟橋", "Fishing pier"], how: ["桟橋の先で大物を釣り上げる", "Land a big fish at the end of the pier"] },
   { k: "music", jp: "音楽・ダンス", en: "Music", color: "#FF9BD2", icon: "music", place: ["ライブステージ", "Live stage"], how: ["光るパネルを10回踏む", "Step on 10 glowing panels"] },
   { k: "sports", jp: "スポーツ", en: "Sports", color: "#FF8A5C", icon: "gauge-high", place: ["陸上トラック", "Running track"], how: ["障害物を越えて1周、速いほど高レア", "One lap over hurdles. Faster is rarer"] },
-  { k: "science", jp: "科学・実験", en: "Science", color: "#B6F05A", icon: "Lime Glass", place: ["研究所", "Laboratory"], how: ["薬品の順番を覚えて調合", "Remember the order and mix"] }
+  { k: "science", jp: "科学・実験", en: "Science", color: "#B6F05A", icon: "Lime Glass", place: ["研究所", "Laboratory"], how: ["薬品の順番を覚えて調合", "Remember the order and mix"] },
+  /* ここから下は自分の部屋で撮影するジャンル。ゲーム実況は街の筐体と自宅の両方 */
+  { k: "talk", jp: "雑談・質問", en: "Talk", color: "#FFD27A", icon: "comment-dots", home: true },
+  { k: "song", jp: "歌ってみた", en: "Singing", color: "#FF7AA8", icon: "music", home: true },
+  { k: "review", jp: "開封・レビュー", en: "Unboxing", color: "#8FB8FF", icon: "gift", home: true },
+  { k: "art", jp: "イラスト", en: "Drawing", color: "#C8F7A0", icon: "palette", home: true }
 ]
 const APOLOGY = 4
 const PLAY = GENRES.map((_, i) => i).filter((i) => i !== APOLOGY)
+const SPOTS = PLAY.filter((i) => !GENRES[i].home)     /* 街のロケ地。並び順が !go の番号 */
+const GAMING = 3, TALK = 9, SONG = 10, REVIEW = 11, ART = 12
 const RARES = [
   { n: "N", mul: 1.0, color: "#DDDDDD" },
   { n: "R", mul: 1.6, color: "#6EC6FF" },
@@ -143,7 +153,7 @@ const AWARDS = [
   { bit: 2, at: 1000000, jp: "金の盾", en: "Gold Award", block: "Block of Gold", u: 6, color: "#FFD700" },
   { bit: 4, at: 10000000, jp: "ダイヤの盾", en: "Diamond Award", block: "Block of Diamond", u: 9, color: "#7DF9FF" }
 ]
-const FLAG = { trend: 1, collab: 2, agency: 4, sponsor: 8, viral: 16, flame: 32, flashy: 64, bait: 128 }
+const FLAG = { trend: 1, collab: 2, agency: 4, sponsor: 8, viral: 16, flame: 32, flashy: 64, bait: 128, hot: 256 }
 
 const TITLES = [
   [["限界まで登ってみた", "I climbed until I dropped"], ["24時間チャレンジ", "24-hour challenge"], ["絶対に落ちてはいけない", "Do not fall challenge"],
@@ -162,7 +172,15 @@ const TITLES = [
   [["自己ベスト更新", "New personal best"], ["プロに勝てるか検証", "Can I beat a pro"], ["全力ダッシュ対決", "All-out sprint"],
    ["障害物走で大転倒", "Hurdle race disaster"], ["1日で足が速くなる方法", "Get faster in a day"]],
   [["混ぜてはいけない実験", "Do not mix these"], ["巨大化実験の結果", "Giant growth experiment"], ["光る液体を作ってみた", "Making glowing liquid"],
-   ["家でできる科学実験", "Science you can do at home"], ["実験室が爆発した", "The lab exploded"]]
+   ["家でできる科学実験", "Science you can do at home"], ["実験室が爆発した", "The lab exploded"]],
+  [["質問コーナー", "Q and A"], ["今だから言える話", "Now I can finally say it"], ["リスナーのお悩み相談", "Advice for my viewers"],
+   ["最近あった衝撃の出来事", "A shocking thing happened"], ["作業用の雑談", "Talk to work along with"]],
+  [["本気で歌ってみた", "I sang it for real"], ["採点で満点を狙う", "Going for a perfect score"], ["アカペラで一発録り", "One-take a cappella"],
+   ["キーを上げて歌った", "I raised the key"], ["家で録ったとは思えない歌", "You won't believe this was recorded at home"]],
+  [["開封して正直にレビュー", "Honest unboxing"], ["買って後悔したか", "Do I regret buying it"], ["値段の価値はあるか", "Is it worth the price"],
+   ["1週間使った感想", "After one week of use"], ["中身がすごかった", "What was inside"]],
+  [["1時間で描いてみた", "Drawn in one hour"], ["リクエストを描く", "Drawing your requests"], ["下描きから完成まで", "From sketch to finish"],
+   ["描き方を全部見せます", "Showing my whole process"], ["初心者でも描ける", "Even beginners can draw this"]]
 ]
 const COMMENTS = {
   good: [["編集うますぎる", "The editing is so good"], ["何回も見てる", "Watched this many times"], ["登録しました", "Subscribed!"],
@@ -175,6 +193,40 @@ const SPONSORS = [["ブロックコーラ", "Block Cola"], ["ピクセル不動�
                   ["クラフト工具店", "Craft Tools"], ["スカイ旅行社", "Sky Travel"]]
 const FANS = [["たろう", "Alex"], ["みかん", "Mika"], ["深夜勢", "NightOwl"], ["古参リスナー", "OldFan"], ["通りすがり", "Passerby"], ["名無し", "NoName"], ["社長", "BigBoss"]]
 const CHATS = [["応援してます", "Keep it up"], ["初見です", "First time here"], ["いつもありがとう", "Thanks for everything"], ["ナイス配信", "Nice stream"], ["これで機材買って", "Buy new gear with this"]]
+
+/* ---- 自宅で撮影する内容 ----
+   steps = ミニゲーム3段 [種類, 日本語, 英語]。種類は mash 連打 / beat 円に合わせる / stop 枠で止める / react 反応 / keep 長押しで追う */
+/* price 価格 / pc 必要なPCのLv / pop 再生数の倍率 / eps 物語の話数(0 = 終わりのないゲーム) / d 難しさ 0-1 */
+const GAMES = [
+  { jp: "ミニブロックラン", en: "Mini Block Run", type: ["アクション", "Action"], price: 0, pc: 1, pop: 1, eps: 0, d: 0.1, steps: [["mash", "全力で走れ", "Run"], ["react", "穴を跳び越えろ", "Jump the gap"], ["stop", "ゴールの旗をつかめ", "Grab the flag"]] },
+  { jp: "ほのぼの農園ライフ", en: "Cozy Farm Life", type: ["生活", "Farming"], price: 600, pc: 1, pop: 1.08, eps: 5, d: 0.15, steps: [["mash", "畑を耕せ", "Plow the field"], ["beat", "水やりのリズム", "Water in rhythm"], ["stop", "食べごろで収穫", "Harvest at the right time"]] },
+  { jp: "終電 13番線", en: "Last Train Platform 13", type: ["ホラー", "Horror"], price: 1500, pc: 1, pop: 1.16, eps: 4, d: 0.3, steps: [["react", "影が出たら逃げろ", "Run when the shadow appears"], ["keep", "息をひそめろ", "Hold your breath"], ["react", "扉を閉めろ", "Shut the door"]] },
+  { jp: "無限パズルタワー", en: "Endless Puzzle Tower", type: ["パズル", "Puzzle"], price: 2500, pc: 2, pop: 1.2, eps: 0, d: 0.35, steps: [["stop", "ブロックを積め", "Stack the block"], ["beat", "連鎖をつなげ", "Keep the chain"], ["stop", "最後の一段", "The final block"]] },
+  { jp: "レーシング・ゼロ", en: "Racing Zero", type: ["レース", "Racing"], price: 6000, pc: 2, pop: 1.26, eps: 0, d: 0.45, steps: [["react", "スタートダッシュ", "Rocket start"], ["keep", "ラインを守れ", "Hold the line"], ["mash", "最後の直線", "Final straight"]] },
+  { jp: "王国クロニクル", en: "Kingdom Chronicle", type: ["RPG", "RPG"], price: 15000, pc: 3, pop: 1.36, eps: 8, d: 0.5, steps: [["beat", "剣の連続技", "Sword combo"], ["react", "攻撃をかわせ", "Dodge"], ["mash", "必殺技をためろ", "Charge the finisher"]] },
+  { jp: "バトルアリーナ100", en: "Battle Arena 100", type: ["対戦", "Battle"], price: 30000, pc: 3, pop: 1.44, eps: 0, d: 0.65, steps: [["react", "敵を先に見つけろ", "Spot them first"], ["keep", "照準を合わせ続けろ", "Track the target"], ["stop", "最後の一発", "The last shot"]] },
+  { jp: "深海サバイバー", en: "Deep Sea Survivor", type: ["サバイバル", "Survival"], price: 70000, pc: 4, pop: 1.54, eps: 6, d: 0.7, steps: [["keep", "酸素を保て", "Keep your oxygen"], ["mash", "渦から抜け出せ", "Escape the whirlpool"], ["react", "巨大生物をかわせ", "Dodge the giant"]] },
+  { jp: "銀河開拓オンライン", en: "Galaxy Frontier Online", type: ["オンライン", "Online"], price: 150000, pc: 4, pop: 1.66, eps: 0, d: 0.75, steps: [["beat", "仲間と連携", "Team combo"], ["keep", "操縦を安定させろ", "Steady the ship"], ["mash", "全員で総攻撃", "All-out attack"]] },
+  { jp: "ドラゴンの終焉", en: "Last of the Dragons", type: ["高難度", "Hardcore"], price: 400000, pc: 5, pop: 1.85, eps: 10, d: 0.95, steps: [["react", "炎をかわせ", "Dodge the fire"], ["beat", "弱点を連続で突け", "Hit the weak spot"], ["stop", "とどめの一撃", "The final blow"]] }
+]
+/* floor = 必ず出る最低レア度 */
+const PRODUCTS = [
+  { jp: "駄菓子の詰め合わせ", en: "Retro snack box", price: 120, pop: 1, floor: 0 },
+  { jp: "話題の便利グッズ", en: "Viral gadget", price: 800, pop: 1.12, floor: 0 },
+  { jp: "新作イヤホン", en: "New earbuds", price: 4000, pop: 1.3, floor: 1 },
+  { jp: "超高級ミステリーボックス", en: "Luxury mystery box", price: 20000, pop: 1.6, floor: 2 }
+]
+const TOPICS = [["質問コーナー", "Q and A"], ["お悩み相談", "Life advice"], ["最近の出来事", "What happened lately"]]
+/* cap = 出せる達成度の上限 */
+const SONGS = [{ jp: "ゆったりバラード", en: "Slow ballad", d: 0.1, cap: 2 }, { jp: "王道ポップ", en: "Bright pop", d: 0.45, cap: 3 }, { jp: "高速ロック", en: "High-speed rock", d: 0.85, cap: 3, lucky: true }]
+const ARTS = [{ jp: "ゆるいキャラクター", en: "Cute character", d: 0.1, cap: 2 }, { jp: "風景画", en: "Landscape", d: 0.45, cap: 3 }, { jp: "緻密な大作", en: "Detailed masterpiece", d: 0.85, cap: 3, lucky: true }]
+const ART_PRICE = 1500
+const HOME_STEPS = {
+  9: [["keep", "会話のテンポを保て", "Keep the talk flowing"], ["react", "コメントにすぐ反応", "React to the comment"], ["stop", "オチを決めろ", "Land the punchline"]],
+  10: [["keep", "音程を合わせろ", "Stay on pitch"], ["beat", "リズムに乗れ", "Follow the beat"], ["keep", "サビを歌い切れ", "Carry the chorus"]],
+  11: [["mash", "箱を開けろ", "Tear the box open"], ["react", "中身にリアクション", "React to what's inside"], ["stop", "ピントを合わせろ", "Focus the shot"]],
+  12: [["keep", "線をぶらさず描け", "Draw a steady line"], ["stop", "色を選べ", "Pick the color"], ["mash", "仕上げの描き込み", "Add the final details"]]
+}
 
 /* ---- 機材・家具 ----
    pref = 「自動で置く」で先に試すスロット(0から数える)
@@ -303,7 +355,7 @@ const boards = []            /* ランキング掲示板 */
 const timers = []
 const jobs = []
 const errSeen = {}
-const W = { n: 0, inited: false, ready: false, checked: false, trend: -1, build: null, food: [], pads: [], roomSigns: [] }
+const W = { n: 0, inited: false, ready: false, checked: false, trend: -1, build: null, food: [], pads: [], roomSigns: [], pcText: [CFG.pcUi.textUp, CFG.pcUi.textSize] }
 const AG = { ok: false, idx: [], dead: [], rec: {}, dirty: new Set(), idxDirty: false }
 
 /* ============================ 安全なAPI呼び出し ============================ */
@@ -388,8 +440,8 @@ function parse(s, def) {
   try { const v = JSON.parse(s); return v == null ? def : v } catch (e) { logErr("parse", e); return def }
 }
 const num = (v, def) => (typeof v === "number" && isFinite(v) ? v : def)
-const vPack = (v) => [v.n, v.g, v.s, v.r, v.q, v.v, v.l, v.d, v.c, v.sb, v.co, v.f, v.ti, v.ts]
-const vUnpack = (a) => ({ n: a[0], g: a[1], s: a[2], r: a[3], q: a[4], v: a[5], l: a[6], d: a[7], c: a[8], sb: a[9], co: a[10], f: a[11], ti: a[12], ts: a[13] })
+const vPack = (v) => [v.n, v.g, v.s, v.r, v.q, v.v, v.l, v.d, v.c, v.sb, v.co, v.f, v.ti, v.ts, v.gm || 0, v.ep || 0, v.sp || 0]
+const vUnpack = (a) => ({ n: a[0], g: a[1], s: a[2], r: a[3], q: a[4], v: a[5], l: a[6], d: a[7], c: a[8], sb: a[9], co: a[10], f: a[11], ti: a[12], ts: a[13], gm: a[14] || 0, ep: a[15] || 0, sp: a[16] || 0 })
 const vKeys = () => Math.ceil(CFG.videoKeep / CFG.videosPerKey)
 
 /* 読み込みに失敗した時は例外を投げる。初期値で上書き保存して消してしまうのを防ぐため */
@@ -424,11 +476,18 @@ function loadPlayer(p) {
   p.misc.pc = Object.assign({ cpu: 1, gpu: 1, ram: 1, ssd: 1 }, p.misc.pc)
   for (const k in p.misc.pc) p.misc.pc[k] = clamp(Math.floor(num(p.misc.pc[k], 1)), 1, 5)
   p.misc.th = THUMBS[p.misc.th] ? p.misc.th : 0
+  /* games: ゲーム番号(1から) -> [投稿した本数, 物語の進み]。最初の1本は無料で持っている */
+  const gs = parse(g("games"), {})
+  p.games = {}
+  for (let i = 1; i <= GAMES.length; i++) if (gs[i] || GAMES[i - 1].price === 0) p.games[i] = [Math.max(0, Math.floor(num((gs[i] || [])[0], 0))), clamp(Math.floor(num((gs[i] || [])[1], 0)), 0, GAMES[i - 1].eps)]
+  const xs = parse(g("xmats"), {})
+  p.xm = {}
+  for (const k in xs) { const [a, b] = k.split(":").map(Number); if (xList(a)[b - 1] && Array.isArray(xs[k])) p.xm[k] = [0, 1, 2, 3].map((j) => clamp(Math.floor(num(xs[k][j], 0)), 0, CFG.matCap)) }
   p.loaded = true
 }
 const SAVE = {
   lang: (p) => p.lang || "", subs: (p) => p.subs, coins: (p) => p.coins, totalViews: (p) => p.totalViews, videos: (p) => p.videos,
-  shields: (p) => p.shields, mats: (p) => JSON.stringify(p.mats),
+  shields: (p) => p.shields, mats: (p) => JSON.stringify(p.mats), games: (p) => JSON.stringify(p.games), xmats: (p) => JSON.stringify(p.xm),
   items: (p) => JSON.stringify(p.items.map((i) => (i.u == null ? [i.t, i.lv] : [i.t, i.lv, i.u, i.v]))),
   agency: (p) => (p.ag ? JSON.stringify(p.ag) : ""), misc: (p) => JSON.stringify(p.misc)
 }
@@ -521,6 +580,7 @@ function showAllLabels(p) {
 function realId(k) { if (meshSet.has(k)) return k; const n = Number(k); return meshSet.has(n) ? n : k }
 /* 前回の実行で残ったメッシュを掃除する（コード保存・リセット直後用） */
 function sweepMeshes() {
+  for (const id in P) P[id].desk = null
   for (const e of [...meshSet]) rmMesh(e)
   boards.length = 0; W.food.length = 0; W.pads.length = 0; W.roomSigns.length = 0
   for (const r of rooms) r.mesh = {}
@@ -564,6 +624,11 @@ function cantPlace(p, item, u, v) {
     if (!floor && c[0] >= 5 && c[0] <= 7 && c[1] <= 3) return ["入口をふさぎます", "It blocks the door"]
     if (taken.has(c.join())) return ["他の家具と重なります", "It overlaps another item"]
   }
+  /* PCの手前2マスは、座って画面を見るために空けておく。椅子や三脚のような立体部品だけの物は置ける */
+  if (item.t === "pc" && v < 3) return ["PCの手前に2マス必要です", "A PC needs 2 clear blocks in front"]
+  const solid = (o) => !ITEMS[o.t].floor && o.t !== "pc" && ITEMS[o.t].parts(1).some((a) => a[0] === "b" && !a[4].startsWith("Invisible")), near = (o, ou, ov, a, b) => solid(o) && footprint(o.t, ou, ov).some((c) => Math.abs(c[0] - a) <= 1 && b - c[1] >= 1 && b - c[1] <= 2)
+  const pc = item.t === "pc" ? null : pcItem(p)
+  if (item.t === "pc" ? p.items.some((o) => o.u != null && near(o, o.u, o.v, u, v)) : pc && near(item, u, v, pc.u, pc.v)) return ["PCの手前2マスは空けてください", "Keep the 2 blocks in front of the PC clear"]
   return null
 }
 function roomLoaded(r) {
@@ -595,7 +660,7 @@ function renderRoom(r) {
   if (p) {
     for (const it of p.items) {
       if (it.u == null) continue
-      const parts = ITEMS[it.t].parts(it.lv), sig = it.t + it.lv + "@" + it.u + "," + it.v
+      const parts = ITEMS[it.t].parts(it.lv).filter((a) => a[0] !== "m" || it.t === "pc" || !R.tight), sig = (R.tight && it.t !== "pc" ? "-" : "") + it.t + it.lv + "@" + it.u + "," + it.v
       for (const a of parts) {
         if (a[0] === "b") want[(it.u + a[1]) + "," + a[2] + "," + (it.v + a[3])] = a[4]
         else if (a[0] === "f") want[(it.u + a[1]) + ",0," + (it.v + a[2])] = a[3]
@@ -606,9 +671,9 @@ function renderRoom(r) {
         const eid = mkMesh("Box", o, [m[0] + a[1] * flip, m[1] + a[2], m[2] + a[3] * flip])
         if (eid !== null && tag) {
           setInter(eid, { k: "pc", r })
-          const view = tag === "screen" ? (q) => { const o = P[rooms[r].owner], v = o && pcView(o); return v && v.jp ? t(q.id, v.jp, v.en) : "" } : null
+          const view = tag === "screen" ? (q) => { const o = P[rooms[r].owner], v = o && !(o === q && o.desk) && pcView(o); return v && v.jp ? t(q.id, v.jp, v.en) : "" } : null
           const sub = tag === "screen" ? (q) => { const o = P[rooms[r].owner], v = o && pcView(o); return v && v.sub ? v.sub(q) : "" } : null
-          setLabel(eid, view, sub, (q) => (rooms[r].owner === q.id ? t(q.id, "PCを操作", "Use PC") : t(q.id, "他の人のPC", "Someone's PC")), "#9FE0FF")
+          setLabel(eid, view, sub, (q) => (rooms[r].owner === q.id ? t(q.id, "PCの前に座る", "Sit at the PC") : t(q.id, "他の人のPC", "Someone's PC")), "#9FE0FF")
           if (tag !== "pc") R.lit.push({ eid, o, tag, key: "" })
         }
         return eid
@@ -662,6 +727,7 @@ function freeRoom(p) {
 function refreshRoomSigns() { for (const e of W.roomSigns) for (const id in P) if (P[id].loaded) showLabel(e, P[id]) }
 function homePos(p) { return mid(roomRel(p.room, 6, 1, 2)) }
 function warp(p, pos, look) {
+  closeDesk(p)
   call("setPosition", p.id, pos[0], pos[1] + 0.05, pos[2])
   call("setVelocity", p.id, 0, 0, 0)
   if (look) call("setCameraDirection", p.id, look)
@@ -702,14 +768,14 @@ function placeItem(p, it, where) {
   renderRoom(p.room)
   sound(p, "wood1")
   say(p, itemName(p, it) + " を配置しました。" + effText(p, it), "Placed " + itemName(p, it) + ". " + effText(p, it), "#7CFC8A")
-  dirtyShop(p, "place", "create")
+  dirtyShop(p, "place"); deskDirty(p)
 }
 function storeItem(p, it) {
   it.u = it.v = null
   mark(p, "items")
   if (p.room >= 0) renderRoom(p.room)
   say(p, itemName(p, it) + " を収納しました（効果は配置中だけ有効）", "Stored " + itemName(p, it) + " (effects need it placed)", "#DDDDDD")
-  dirtyShop(p, "place", "create")
+  dirtyShop(p, "place"); deskDirty(p)
 }
 const EFF_NAMES = { view: ["再生数", "views"], sub: ["登録者", "subs"], viral: ["バズ率", "viral chance"], rev: ["収益", "income"], zone: ["編集判定", "edit zone"] }
 function effText(p, it, lv) {
@@ -747,7 +813,7 @@ function buyItem(p, type) {
   mark(p, "items")
   if (p.misc.tut === 2) setTut(p, 3)
   sound(p, "cashRegister")
-  dirtyShop(p, "gear", "furn", "place", "create", "pc")
+  dirtyShop(p, "gear", "furn", "place"); deskDirty(p)
 }
 
 /* ============================ コイン ============================ */
@@ -769,17 +835,27 @@ function roll(tier) {
   for (let i = 0; i < 4; i++) { x -= d[i]; if (x < 0) return i }
   return d[3] ? 3 : 1
 }
-function addMat(p, g, r) {
+/* 素材は「ジャンル g・レア度 r」で数える。ゲーム実況と開封は、どの作品か(x = 番号、0 は指定なし)も分けて数える */
+const xList = (g) => (g === GAMING ? GAMES : g === REVIEW ? PRODUCTS : [])
+const matRow = (p, g, x) => (x ? p.xm[g + ":" + x] || [0, 0, 0, 0] : p.mats[g])
+function giveMat(p, g, r, x, n) {
+  if (x && !p.xm[g + ":" + x]) p.xm[g + ":" + x] = [0, 0, 0, 0]
+  const row = matRow(p, g, x)
+  row[r] = clamp(row[r] + n, 0, CFG.matCap)
+  if (x && !row.some((k) => k)) delete p.xm[g + ":" + x]
+  mark(p, x ? "xmats" : "mats")
+}
+function addMat(p, g, r, x) {
   const R = RARES[r]
-  p.mats[g][r] = Math.min(CFG.matCap, p.mats[g][r] + 1)
-  mark(p, "mats")
+  giveMat(p, g, r, x || 0, 1)
   sound(p, "cameraShutter", 0.9)
   laterFor(p, 250, () => sound(p, r === 3 ? "trumpetFlare" : r === 2 ? "levelup" : "harp_pling", 0.6))
   big(p, "[" + R.n + "] " + GENRES[g].jp + " 素材ゲット", "[" + R.n + "] " + GENRES[g].en + " footage", R.color, 2500)
   say(p, "撮影成功: " + GENRES[g].jp + " の素材 [" + R.n + "] を入手", "Shot complete: got " + GENRES[g].en + " footage [" + R.n + "]", R.color)
+  if (GENRES[g].home || x) say(p, "PCの「動画編集」で動画にできます", "Turn it into a video with Video editor on your PC", "#DDDDDD")
   if (r === 3) sayAll(p.name + " が SSR 素材を撮影しました", p.name + " shot SSR footage", "#FFD700")
   if (p.misc.tut === 0) setTut(p, 1)
-  dirtyShop(p, "create")
+  deskDirty(p)
 }
 const busy = (p) => !!(p.edit || p.live || p.qte)
 function canStart(p, spot) {
@@ -800,6 +876,7 @@ function cancelRun(p, tell) {
   p.run = null
   if (p.qte && p.qte.kind !== "edit") { call("deleteQTE", p.id, p.qte.id); p.qte = null }
   endRunFx(p, r)
+  if (r.k === "home" && r.g === REVIEW) addMat(p, REVIEW, r.floor, r.x)     /* 商品代が無駄にならないよう、途中までの映像を渡す */
   if (tell) say(p, "撮影を中断しました", "Filming was cancelled", "#FFB347")
 }
 function endRunFx(p, r) {
@@ -807,6 +884,7 @@ function endRunFx(p, r) {
   if (r.k === "cooking") for (const e of W.food) call("setOtherEntitySetting", p.id, e, "canSee", false)
   if (r.k === "horror") call("setClientOptions", p.id, { fogBlockDistanceOverride: null, fogColourOverride: null, skyLightColourOverride: null, ambientLightColourOverride: null, cameraTint: null, music: null })
   if (r.k === "dance") { for (const e of W.pads) if (e) call("setOtherEntitySetting", p.id, e, "canSee", false); call("setClientOption", p.id, "music", null) }
+  if (r.k === "home" && r.g === SONG) call("setClientOption", p.id, "music", null)
   if (r.k !== "gaming") clearLower(p)
 }
 function endRun(p, spot, cdMs) { const r = p.run; p.run = null; endRunFx(p, r); p.cd[spot] = nowMs() + (cdMs || 5000) }
@@ -1111,7 +1189,65 @@ function labEnd(p, boom) {
   say(p, "成功した調合 " + n + "/3", "Mixes completed " + n + "/3", GENRES[8].color)
   addMat(p, 8, roll(n))
 }
-const RUN_TICK = { cooking: (p, n) => tickCooking(p, n), horror: (p, n) => tickHorror(p, n), fishing: (p, n) => tickFishing(p, n), dance: (p, n) => tickDance(p, n), race: (p, n) => tickRace(p, n), lab: (p, n) => tickLab(p, n) }
+/* ---- 自分の部屋での撮影（ゲーム実況・雑談・歌・開封・イラスト） ---- */
+/* 3段のミニゲームを全部遊び、成功した数が達成度になる。d(0-1) が大きいほど難しい */
+const HOME_QTE = {
+  mash: (d, L, I) => ["progressBar", 15000, { progressStartValue: 35, progressDecreasePerTick: 0.18 + d * 0.14, progressPerClick: 6, canFail: true, description: L, clickIcon: I, scale: 3, rotation: 0 }],
+  beat: (d, L) => ["rhythmClick", 24000, { requiredSuccesses: 3 + Math.round(d * 2), shrinkDurationMs: Math.round(1350 - d * 450), toleranceFraction: 0.26 - d * 0.09, maxMisses: 2, label: L, icon: "" }],
+  stop: (d, L) => ["precisionBar", 15000, { speed: 0.7 + d * 0.6, successZoneSize: 0.24 - d * 0.1, label: L, icon: "", scale: 1, rotation: 0 }],
+  react: (d, L, I) => ["timedClick", 4000, { timeWindow: Math.round(1500 - d * 750), icon: I, label: L, showTimer: true, scale: 3, rotation: 0, breatheCenter: true }],
+  keep: (d, L) => ["gravityBar", 45000, { progressStartValue: 40, catchZoneSize: 0.36 - d * 0.12, moverSpeed: 1.8 + d * 1.6, moverErraticness: 0.7, gravity: 1, riseSpeed: 1.5, progressGainPerSecond: 15 - d * 4, progressDrainPerSecond: 4 + d * 2, canFail: true, description: L, icon: "Moonfish" }]
+}
+const hasMic = (p) => p.items.some((i) => i.t === "mic" && i.u != null)
+/* 今できない理由を返す。できるなら null */
+function homeBlock(p, g, x) {
+  if (g === GAMING) {
+    if (!p.games[x]) return ["先にゲームを購入してください", "Buy the game first"]
+    if (pcItem(p) && pcItem(p).lv < GAMES[x - 1].pc) return ["PCのLvが足りません（必要: Lv" + GAMES[x - 1].pc + "）", "Your PC is too weak (needs Lv" + GAMES[x - 1].pc + ")"]
+  }
+  if (g === SONG && !hasMic(p)) return ["マイクを部屋に置くと歌えます（B のショップで購入）", "Place a microphone in your room first (sold in the B shop)"]
+  if (g === ART && !p.misc.art) return ["先にお絵描きソフトを購入してください", "Buy the drawing software first"]
+  return null
+}
+/* x = ゲーム・商品の番号(1から)、話題・曲・題材の番号 */
+function startHome(p, g, x) {
+  if (!canStart(p, "home")) return
+  if (p.room < 0 || !inRoom(p, p.room)) return say(p, "自分の部屋の中で撮影してください", "Film this inside your own room", "#FFB347")
+  const no = homeBlock(p, g, x)
+  if (no) return say(p, no[0], no[1], "#FFB347")
+  if (g === REVIEW && !spend(p, PRODUCTS[x - 1].price)) return
+  cancelRun(p)
+  const o = g === GAMING ? GAMES[x - 1] : g === SONG ? SONGS[x - 1] : g === ART ? ARTS[x - 1] : g === REVIEW ? { d: 0.3 } : { d: 0.35 }
+  /* GPUが良いと映像が滑らかになり、ゲームが少し簡単になる */
+  p.run = { k: "home", g, x, i: 0, won: 0, steps: o.steps || HOME_STEPS[g], d: clamp(o.d - (g === GAMING ? (p.misc.pc.gpu - 1) * 0.04 : 0), 0, 1), cap: o.cap || 3, lucky: !!o.lucky, floor: g === REVIEW ? PRODUCTS[x - 1].floor : 0 }
+  if (g !== GAMING && g !== ART) closeDesk(p)     /* 画面を使わない撮影は席を立つ */
+  big(p, "撮影開始", "RECORDING", GENRES[g].color, 1200)
+  sound(p, "game_start_countdown_final", 0.5)
+  if (g === SONG) call("setClientOption", p.id, "music", "LonePeakMusic-Highway-1")
+  homeNext(p, 900)
+}
+function homeNext(p, ms) {
+  const run = p.run, q = run.steps[run.i]
+  laterFor(p, ms + (q[0] === "react" ? rnd(700, 2200) : 0), () => {
+    if (p.run !== run || p.qte) return
+    const L = [st((run.i + 1) + "/3  " + tp(p, [q[1], q[2]]), GENRES[run.g].color)], m = HOME_QTE[q[0]](run.d, L, run.g === GAMING ? "fa-solid fa-gamepad" : "fa-solid fa-computer-mouse")
+    if (q[0] === "react") sound(p, "radioBeep", 0.7)
+    if (!startQte(p, "home", m[1], m[0], m[2])) { cancelRun(p, true); return }
+  })
+}
+function homeResult(p, win) {
+  const r = p.run
+  if (!r || r.k !== "home") return
+  if (win) r.won++
+  sound(p, win ? "harp_pling" : "beep", 0.6, win ? 1 + r.won * 0.15 : 0.6)
+  if (++r.i < 3) return homeNext(p, 600)
+  endRun(p, "home", 6000)
+  say(p, "撮影終了。成功 " + r.won + "/3", "Recording done. " + r.won + "/3 cleared", GENRES[r.g].color)
+  addMat(p, r.g, Math.max(r.floor, roll(Math.min(r.cap, r.won)), r.lucky && r.won === 3 ? 2 : 0), xList(r.g).length ? r.x : 0)
+  if (p.desk) deskHome(p)
+}
+function tickHome(p) { if (!inRoom(p, p.room)) cancelRun(p, true) }
+const RUN_TICK = { home: (p) => tickHome(p), cooking: (p, n) => tickCooking(p, n), horror: (p, n) => tickHorror(p, n), fishing: (p, n) => tickFishing(p, n), dance: (p, n) => tickDance(p, n), race: (p, n) => tickRace(p, n), lab: (p, n) => tickLab(p, n) }
 
 /* ---- QTE 共通 ---- */
 function startQte(p, kind, ms, type, parameters) {
@@ -1128,6 +1264,7 @@ function endQte(p, win) {
   if (q.kind === "game") gameResult(p, win)
   else if (q.kind === "edit") editResult(p, win)
   else if (q.kind === "fish") fishResult(p, win)
+  else if (q.kind === "home") homeResult(p, win)
 }
 
 /* ============================ PC本体の動き ============================ */
@@ -1140,8 +1277,13 @@ function pcView(p) {
   const c = p.pc, J = p.job, pc = pcItem(p)
   if (!pc || c.st === "off") return { glow: [4, 4, 6], led: [20, 20, 22], id: "off" }
   if (c.st === "boot") return { glow: [30, 60, 110], led: [255, 255, 255], id: "boot", win: [210, 225, 255], sw: 0.3, sh: 0.3, jp: "起動中", en: "Starting up" }
-  if (p.live) return { glow: [235, 40, 60], led: [255, 40, 50], id: "live", win: [255, 225, 225], task: [90, 10, 20], jp: "ライブ配信中", en: "LIVE", sub: (q) => t(q.id, "視聴者 ", "Viewers ") + fmt(q, p.live.view) }
+  if (p.live) return { glow: [235, 40, 60], led: [255, 40, 50], id: "live", win: [255, 225, 225], task: [90, 10, 20], jp: "ライブ配信中" + (p.live.x ? "『" + GAMES[p.live.x - 1].jp + "』" : ""), en: "LIVE" + (p.live.x ? ": " + GAMES[p.live.x - 1].en : ""), sub: (q) => t(q.id, "視聴者 ", "Viewers ") + fmt(q, p.live.view) }
   if (p.edit) return { glow: [225, 150, 50], led: PC_GLOW[pc.lv], id: "edit", win: [34, 38, 50], sw: 1.45, task: [90, 220, 140], jp: "動画編集ソフト", en: "Video editor", sub: (q) => t(q.id, "カット ", "Cut ") + Math.min(3, p.edit.round + 1) + "/3" }
+  if (p.run && p.run.k === "home" && c.st === "on") {
+    const g = p.run.g, play = g === GAMING, n = play ? GAMES[p.run.x - 1] : null
+    return { glow: play ? [70, 90, 220] : g === ART ? [235, 235, 225] : PC_GLOW[pc.lv], led: play ? [255, 60, 200] : PC_GLOW[pc.lv], id: "rec", win: play ? [120, 230, 160] : [250, 190, 210], jp: play ? "『" + n.jp + "』を実況中" : GENRES[g].jp + "を収録中", en: play ? "Playing " + n.en : "Recording: " + GENRES[g].en }
+  }
+  if (p.desk) return { glow: PC_GLOW[pc.lv].map((q) => Math.round(q * 0.35)), led: PC_GLOW[pc.lv], id: "use", win: [16, 20, 30], sw: 1.55, sh: 1.5, task: [10, 12, 18], jp: J ? (J.up ? "アップロード中" : "書き出し中") : "PCを操作中", en: J ? (J.up ? "Uploading" : "Rendering") : "Using the PC" }
   if (J) { const x = Math.floor(jobPct(J, nowMs()) / 10) * 10, up = J.up; return { glow: up ? [60, 140, 240] : [60, 200, 120], led: PC_GLOW[pc.lv], id: (up ? "up" : "render") + x, win: [240, 245, 255], sw: 0.08 + x * 0.0135, sh: 0.25, jp: up ? "アップロード中" : "書き出し中", en: up ? "Uploading" : "Rendering", sub: () => x + "%" } }
   if (c.st === "sleep") return { glow: [6, 8, 16], led: [60, 40, 10], id: "sleep" }
   if (p.misc.flame) return { glow: [190, 50, 30], led: [255, 60, 30], id: "flame", win: [255, 225, 120], jp: "通知が殺到中", en: "Flooded with comments" }
@@ -1182,7 +1324,6 @@ function tickBoot(p, now) {
   const fn = c.then
   c.st = "on"; c.then = null; c.away = 0
   sound(p, "harp_pling", 0.6, 1.2)
-  dirtyShop(p, "pc", "create")
   if (p.room >= 0) { if (fn && pcItem(p) && inRoom(p, p.room) && !busy(p)) fn(); pcSync(p.room) }
 }
 function pcOff(p) {
@@ -1190,7 +1331,7 @@ function pcOff(p) {
   if (p.pc.st !== "on" && p.pc.st !== "sleep") return say(p, "電源は切れています", "It is already off", "#FFB347")
   p.pc.st = "off"
   sound(p, "beep", 0.4, 0.7)
-  closeShop(p); dirtyShop(p, "pc")
+  closeDesk(p)
   if (p.room >= 0) pcSync(p.room)
   say(p, "PCをシャットダウンしました", "PC shut down", "#DDDDDD")
 }
@@ -1200,7 +1341,7 @@ function tickPc(p, now) {
   if (c.st === "on") {
     if (busy(p) || p.job || inRoom(p, p.room)) c.away = 0
     else if (!c.away) c.away = now
-    else if (now - c.away > 20000) { c.st = "sleep"; dirtyShop(p, "pc") }
+    else if (now - c.away > 20000) { c.st = "sleep"; deskDirty(p) }
   }
   if (p.room >= 0) pcSync(p.room)
 }
@@ -1210,16 +1351,16 @@ function startJob(p, e) {
   const S = STYLES[e.s]
   p.job = { e, t0: nowMs(), render: S.render * partVal(p, "cpu"), upload: S.upload * (0.4 + partVal(p, "ssd") / 10), up: false }
   say(p, "書き出しを開始しました。終わると自動で投稿されます。待つ間に撮影へ行けます", "Rendering started. It posts by itself when done, so you can go film meanwhile", "#6EC6FF")
-  dirtyShop(p, "pc", "create")
+  deskDirty(p)
 }
 function tickJob(p, now) {
   const J = p.job
-  if (!J.up && now >= J.t0 + J.render) { J.up = true; sound(p, "jobComplete", 0.5); dirtyShop(p, "pc") }
+  if (!J.up && now >= J.t0 + J.render) { J.up = true; sound(p, "jobComplete", 0.5); deskDirty(p) }
   if (now >= J.t0 + J.render + J.upload) {
     if (p.run || busy(p)) return     /* 撮影中は画面がふさがるので、終わってから公開する */
     p.job = null
     commitVideo(p, J.e)
-    return dirtyShop(p, "pc")
+    return deskDirty(p)
   }
   if (p.run || p.rev || busy(p) || p.pc.st === "boot") return
   const x = jobPct(J, now), k = Math.floor(x / 10)
@@ -1234,12 +1375,12 @@ function buyPart(p, k) {
   mark(p, "misc")
   sound(p, "cashRegister")
   say(p, d.jp + " を " + partSpec(p, k, m[k]) + " に交換しました", d.en + " upgraded to " + partSpec(p, k, m[k]), "#7CFC8A")
-  dirtyShop(p, "pc", "create", "gear", "furn")
+  dirtyShop(p, "gear", "furn"); deskDirty(p)
 }
 function declineSpon(p) {
   if (!p.misc.spon) return
   p.misc.spon = null; p.nextSpon = nowMs() + 45000
-  mark(p, "misc"); dirtyShop(p, "pc")
+  mark(p, "misc"); deskDirty(p)
   say(p, "企業案件を断りました。しばらくすると次の依頼が届きます", "Deal declined. Another one will arrive soon", "#DDDDDD")
 }
 /* 直近の動画から傾向を出す */
@@ -1251,25 +1392,322 @@ function analytics(p) {
   const S = ["short", "long"].map((_, i) => avg(L.filter((v) => v.s === i), "v")), diff = old.length ? Math.round((avg(half, "v") / Math.max(1, avg(old, "v")) - 1) * 100) : null
   return T("平均再生 ", "Average views ") + fmt(p, avg(L, "v")) + "  " + T("高評価率 ", "Like rate ") + Math.round((like / Math.max(1, like + dis)) * 100) + "%  " + T("1000再生あたり ", "Per 1000 views ") + cut(L.reduce((x, v) => x + v.co, 0) / Math.max(1, L.reduce((x, v) => x + v.v, 0)) * 1000, 1) + T(" コイン", " coins") + "\n"
     + T("得意ジャンル ", "Best genre ") + gName(p, by[0]) + "  " + T("ショート平均 ", "Shorts ") + fmt(p, S[0]) + "  " + T("長尺平均 ", "Long ") + fmt(p, S[1]) + "\n"
-    + T("最高 ", "Top ") + "#" + top.n + " " + tp(p, TITLES[top.g][top.ti] || TITLES[top.g][0]) + " " + fmt(p, top.v) + (diff === null ? "" : "\n" + T("最近5本の伸び ", "Last 5 vs previous 5 ") + (diff >= 0 ? "+" : "") + diff + "%")
+    + T("最高 ", "Top ") + "#" + top.n + " " + vTitle(p, top) + " " + fmt(p, top.v) + (diff === null ? "" : "\n" + T("最近5本の伸び ", "Last 5 vs previous 5 ") + (diff >= 0 ? "+" : "") + diff + "%")
 }
-/* タスクマネージャー。使用率と温度は今の作業から決める */
+/* 置いている機材の合計効果 */
+function statsText(p) {
+  const T = (a, b) => t(p.id, a, b), G = gear(p), k = (n) => cut(n * 100, 1) + "%"
+  return T("再生数 +", "Views +") + k(G.view) + "  " + T("登録者 +", "Subs +") + k(G.sub) + "  " + T("バズ率 +", "Viral +") + k(G.viral) + "\n" + T("収益 +", "Income +") + k(G.rev) + "  " + T("編集の成功判定 ", "Edit zone ") + k(zoneSize(p))
+}
+/* タスクマネージャー。使用率と温度は今の作業から決める。この画面は起動中にしか開かない */
 function taskInfo(p) {
-  const T = (a, b) => t(p.id, a, b), m = p.misc.pc, s = pcView(p).id, on = p.pc.st === "on" || p.job
-  if (!on) return p.pc.st === "sleep" ? T("スリープ中", "Sleeping") : T("電源オフ。PCを操作すると起動します", "Powered off. Use the PC to start it")
-  const load = { render: [96, 72], up: [18, 5], live: [64, 80], edit: [48, 55] }[s.replace(/\d+$/, "")] || [7, 3], heat = (x) => Math.round(36 + x * 0.42), gb = [8, 16, 32, 64, 128][m.ram - 1]
+  const T = (a, b) => t(p.id, a, b), m = p.misc.pc, s = p.job ? (p.job.up ? "up" : "render") : pcView(p).id
+  const load = { rec: [58, 97], render: [96, 72], up: [18, 5], live: [64, 80], edit: [48, 55] }[s.replace(/\d+$/, "")] || [7, 3], heat = (x) => Math.round(36 + x * 0.42), gb = [8, 16, 32, 64, 128][m.ram - 1]
   return "CPU " + load[0] + "%  " + heat(load[0]) + "C  (" + partSpec(p, "cpu", m.cpu) + ")\nGPU " + load[1] + "%  " + heat(load[1]) + "C  (" + partSpec(p, "gpu", m.gpu) + ")\n"
     + T("メモリ ", "RAM ") + cut(Math.min(gb * 0.9, 3 + load[0] * gb / 160), 1) + "/" + gb + "GB\n" + T("作業: ", "Task: ") + (pcView(p).jp ? t(p.id, pcView(p).jp, pcView(p).en) : T("待機中", "Idle"))
+}
+
+/* ============================ PCの画面（席に座って操作する） ============================ */
+/* 席に座ると、モニターの前に本人だけに見える大きな画面が開く。並んだボタンのメッシュを直接クリックして動かす。
+   左半分が説明、右半分が最大7個のボタン、一番下に「戻る」と「次へ」。I / K / L / J / H のキーでも同じ操作ができる */
+const deskDirty = (p) => { if (p.desk) p.desk.dirty = true }
+/* PCの手前に続く空きマス数。立体部品だけの家具（椅子など）は座っている間だけ本人から見えなくするので数えない */
+function deskRoom(r, it) {
+  const c = rooms[r].cur || {}
+  for (let d = 1; d < it.v; d++) for (let e = d <= 2 ? -2 : -1; e <= (d <= 2 ? 2 : 1); e++) for (let y = 1; y <= 4; y++) if (c[(it.u + e) + "," + y + "," + (it.v - d)] && (Math.abs(e) < 2 || d < 2)) return d
+  return it.v
+}
+function hideFurniture(p, r, hide) {
+  const M = rooms[r].mesh
+  for (const k in M) if (!k.startsWith("pc") && !k.startsWith("award")) for (const e of M[k]) if (e !== null) call("setOtherEntitySetting", p.id, e, "canSee", !hide)
+}
+function openDesk(p) {
+  const it = pcItem(p), r = p.room
+  if (!it || r < 0 || p.desk) return
+  const m = mid(roomRel(r, it.u, 0, it.v)), pos = call("getPosition", p.id), flip = CFG.rooms[r].face === "S" ? 1 : -1, at = (du, y, dv) => [m[0] + du * flip, m[1] + y, m[2] + dv * flip]
+  if (!pos || Math.hypot(pos[0] - m[0], pos[2] - m[2]) > 7) return say(p, "PCの近くで操作してください", "Move closer to your PC", "#FFB347")
+  const free = deskRoom(r, it)
+  if (free < 3) return say(p, "PCの手前を2マス空けてください。メニューの「配置」で家具かPCを動かせます", "Keep 2 blocks clear in front of your PC. Use Place in the menu to move things", "#FFB347")
+  if (p.run) cancelRun(p, true)
+  endReveal(p)
+  closeShop(p)
+  const R = rooms[r], h = clamp((free - 1.9) / 0.98, 0.9, 2.2), w = h * 1.62, y = 2.55, ui = []
+  /* メッシュの残りが足りない時は、座っている間だけ家具の立体部品をしまう。まず自分の部屋、次に今PCを使っている人の部屋 */
+  for (const q of [r].concat(Object.keys(P).filter((id) => P[id].desk).map((id) => P[id].desk.r))) if (meshSet.size + 20 > CFG.mesh.max && !rooms[q].tight) { rooms[q].tight = true; renderRoom(q) }
+  const D = p.desk = { r, u: it.u, v: it.v, lv: it.lv, page: "home", arg: null, stack: [], sel: 0, off: 0, items: [], ui, dirty: false, key: "", all: [] }
+  /* 他の人には見えず、押せもしない */
+  const mk = (du, py, dv, pw, ph, color, glow) => {
+    const o = boxOpts(pw, ph, 0.03, color, glow, 14), e = mkMesh("Box", o, at(du, py, dv))
+    if (e === null) return null
+    D.all.push(e)
+    call("setTargetedPlayerSettingForEveryone", e, "canSee", false, true)
+    call("setOtherEntitySetting", p.id, e, "canSee", true)
+    return { e, o }
+  }
+  const text = (du, py) => { const q = mk(du, py + W.pcText[0], -0.68, 0.02, 0.02, UI_COLOR.text, UI_COLOR.text); if (q) q.at = at(du, py, -0.68); return q }
+  const button = (du, py, pw, ph, k, i) => {
+    const b = mk(du, py, -0.64, pw, ph, [30, 36, 50], UI_COLOR.idle), q = b && text(du, py)
+    if (!q) return
+    inter[b.e] = { k: "ui", r, b: k, i }
+    call("setOtherEntitySettings", p.id, b.e, { canAttack: false, interactable: true })
+    ui.push({ e: b.e, o: b.o, txt: q, k, i, key: "", tkey: "" })
+  }
+  const step = (h - 0.04) / 8, top = y + h / 2 - 0.02
+  mk(0, y, -0.6, w + h * 0.06, h + h * 0.06, pcModel(it.lv)[2][7], [10, 12, 18])
+  D.text = text(-w * 0.25, y - h * 0.1)
+  for (let i = 0; i < 7; i++) button(w * 0.25, top - step * (i + 0.5), w * 0.48, step * 0.86, "row", i)
+  button(w * 0.13, top - step * 7.5, w * 0.235, step * 0.86, "back", 0); button(w * 0.375, top - step * 7.5, w * 0.235, step * 0.86, "next", 0)
+  if (D.all.length < 20) { closeDesk(p); return say(p, "画面を表示できませんでした。少し待ってからもう一度試してください", "Could not show the screen. Please try again in a moment", "#FF8888") }
+  hideFurniture(p, r, true)
+  /* 自分の体が画面を隠さないよう、カメラの少し後ろに立たせる */
+  const cam = -0.64 - h * 0.98, seat = at(0, 1.05, cam - 0.4)
+  call("setPosition", p.id, seat[0], seat[1], seat[2]); call("setVelocity", p.id, 0, 0, 0)
+  D.seat = [seat[0], seat[2]]
+  call("setCameraDirection", p.id, [0, 0, flip])
+  if (CFG.pcUi.camera) call("setClientOption", p.id, "gameCamera", { mode: "fixed", position: at(0, y, cam), lookDirection: [0, 0, flip], fov: 60, playerFacing: "cursor", blendInMs: 350 })
+  const T = (a, b) => t(p.id, a, b)
+  call("setClientOption", p.id, "customButtons", [
+    { id: "pc_up", icon: "caret-up", keycode: "KeyI", description: T("上へ", "Up") }, { id: "pc_down", icon: "caret-down", keycode: "KeyK", description: T("下へ", "Down") }, { id: "pc_ok", icon: "check", keycode: "KeyL", description: T("決定", "Select") },
+    { id: "pc_back", icon: "arrow-left", keycode: "KeyJ", description: T("戻る", "Back") }, { id: "pc_exit", icon: "door-open", keycode: "KeyH", description: T("席を立つ", "Leave") }
+  ])
+  sound(p, "uiClick")
+  if (!p.misc.pcHelp) { p.misc.pcHelp = 1; mark(p, "misc"); say(p, "画面のボタンをクリック（スマホはタップ）で選べます。キーは I 上 / K 下 / L 決定 / J 戻る / H 席を立つ", "Click (or tap) the buttons on the screen. Keys: I up / K down / L select / J back / H leave", "#9FE0FF") }
+  deskShow(p)
+  pcSync(r)
+}
+function closeDesk(p) {
+  const D = p.desk
+  if (!D) return
+  p.desk = null
+  for (const e of D.all) rmMesh(e)
+  const R = rooms[D.r]
+  hideFurniture(p, D.r, false)
+  if (R.tight) { R.tight = false; R.dirty = true }
+  if (CFG.pcUi.camera) call("setClientOption", p.id, "gameCamera", { mode: "default", blendInMs: 300 })
+  mainButtons(p)
+  if (R.owner === p.id) pcSync(D.r)
+}
+const UI_COLOR = { idle: [40, 50, 76], sel: [50, 110, 220], off: [28, 30, 36], hot: [36, 112, 84], nav: [58, 62, 74], text: [16, 20, 30] }
+/* 今のページを組み立てて画面へ反映する。変わった部分だけ送る */
+function deskShow(p) {
+  const D = p.desk, T = (a, b) => t(p.id, a, b)
+  if (!D) return
+  D.dirty = false
+  const busyNow = p.edit || p.live || (p.run && p.run.k === "home"), g = busyNow ? PAGES.work(p, T) : PAGES[D.page](p, T, D.arg)
+  D.items = g.items || []
+  const n = D.items.length, pages = Math.max(1, Math.ceil(n / 7))
+  D.sel = clamp(D.sel, 0, Math.max(0, n - 1)); D.off = clamp(D.off, 0, (pages - 1) * 7)
+  D.more = pages > 1
+  const z = (n) => Math.max(4, Math.round(n * W.pcText[1])), len = (x) => [...x].reduce((n, c) => n + (c.charCodeAt(0) < 256 ? 0.56 : 1), 0)
+  for (const x of D.ui) {
+    let c = UI_COLOR.nav, show = true, a = "", b = ""
+    if (x.k === "row") {
+      const q = D.items[D.off + x.i]
+      show = !!q
+      if (q) { a = q.t; b = q.s || ""; c = q.off ? UI_COLOR.off : D.off + x.i === D.sel ? UI_COLOR.sel : q.hot ? UI_COLOR.hot : UI_COLOR.idle }
+    } else if (x.k === "back") a = D.stack.length && !busyNow ? T("戻る", "Back") : T("席を立つ", "Leave")
+    else { show = D.more || (D.stack.length > 0 && !busyNow); a = !show ? "" : D.more ? T("次へ ", "Next ") + (D.off / 7 + 1) + "/" + pages : T("ホーム", "Desktop") }
+    const key = show + c.join(), tkey = a + "|" + b, fit = Math.min(1, (x.k === "row" ? 470 : 220) / (len(a) * 20 + len(b) * 15 + 12))     /* 長い題名は枠に入るまで小さくする */
+    if (key !== x.key && did("updateMeshEntity", x.e, "Box", Object.assign({}, x.o, { emissiveColor: c })) && did("setOtherEntitySettings", p.id, x.e, { canSee: show, interactable: show })) x.key = key
+    if (tkey !== x.tkey && did("setOtherEntitySetting", p.id, x.txt.e, "nameTagInfo", a ? { content: [st(a, "#FFFFFF", z(20 * fit), "700")].concat(b ? [st("  " + b, "#CFE3FF", z(15 * fit))] : []), backgroundColor: "rgba(0, 0, 0, 0)" } : null) && (!a || did("setOtherEntitySetting", p.id, x.e, "interactionPrompt", a))) x.tkey = tkey
+  }
+  const q = D.items[D.sel], L = [st(g.title + "\n", "#9FE0FF", z(22), "700")].concat((g.body || []).filter((l) => l !== "").map((l) => (Array.isArray(l) ? st(l[0] + "\n", l[1], z(17)) : st(l + "\n", "#FFFFFF", z(17)))))
+  /* 文字とボタンの位置がずれて見える端末でも、今どれを選んでいるか分かるようにする */
+  if (q) L.push(st(T("[選択中] ", "[Selected] ") + q.t, "#7FB4FF", z(17), "700"))
+  const k = JSON.stringify(L)
+  if (k !== D.key && did("setOtherEntitySetting", p.id, D.text.e, "multilineTextBox", { content: L, backgroundColor: "rgba(10, 14, 24, 0.85)", animateIn: false, visibleThroughWalls: true })) D.key = k
+}
+/* 文字の位置と大きさを変えた時、開いている画面にもすぐ反映する */
+function deskRetext(p) {
+  const D = p.desk
+  if (!D) return
+  for (const q of [D.text].concat(D.ui.map((x) => x.txt))) call("setPosition", q.e, q.at[0], q.at[1] + W.pcText[0], q.at[2])
+  for (const x of D.ui) x.tkey = ""
+  D.key = ""
+  deskShow(p)
+}
+function deskGo(p, page, arg) { const D = p.desk; if (!D) return; D.stack.push([D.page, D.arg, D.sel, D.off]); D.page = page; D.arg = arg; D.sel = D.off = 0 }
+function deskSwap(p, page, arg) { const D = p.desk; if (!D) return; D.page = page; D.arg = arg; D.sel = D.off = 0 }
+function deskHome(p) { const D = p.desk; if (!D) return; D.stack = []; D.page = "home"; D.arg = null; D.sel = D.off = 0; D.dirty = true }
+function deskBack(p) {
+  const D = p.desk, q = D.stack.pop()
+  if (!q || p.live) return closeDesk(p)
+  D.page = q[0]; D.arg = q[1]; D.sel = q[2]; D.off = q[3]
+}
+function deskPick(p, i) {
+  const D = p.desk, q = D.items[i]
+  if (!q) return
+  D.sel = i
+  sound(p, q.off ? "beep" : "uiClick", 0.5, q.off ? 0.6 : 1)
+  if (q.off) { if (Array.isArray(q.off)) say(p, q.off[0], q.off[1], "#FFB347") }
+  else if (q.go) deskGo(p, q.go[0], q.go[1])
+  else if (q.run) q.run()
+}
+/* b = 押したボタン: row / back / next / up / down / ok / exit */
+function deskInput(p, b, i) {
+  const D = p.desk
+  if (!D || p.qte || nowMs() < p.clickLock) return
+  /* 画面の表示は最大1秒古いので、押した瞬間に最新へ直す。並びが変わって別の物を指していたら実行しない */
+  const at = b === "row" ? D.off + i : D.sel, was = D.items[at] && D.items[at].t
+  deskShow(p)
+  if ((b === "row" || b === "ok") && (!D.items[at] || D.items[at].t !== was)) return
+  const n = D.items.length
+  if (b === "row") deskPick(p, D.off + i)
+  else if (b === "ok") deskPick(p, D.sel)
+  else if (b === "exit") return closeDesk(p)
+  else if (b === "back") { if (p.edit || (p.run && p.run.k === "home")) return; sound(p, "uiClick", 0.5, 0.8); deskBack(p) }
+  else if (b === "next") { sound(p, "uiClick", 0.5); if (D.more) { D.off = D.off + 7 < n ? D.off + 7 : 0; D.sel = D.off } else deskHome(p) }
+  else if ((b === "up" || b === "down") && n) { D.sel = (D.sel + (b === "up" ? n - 1 : 1)) % n; D.off = Math.floor(D.sel / 7) * 7 }
+  if (p.desk) deskShow(p)
+}
+/* 席を離れた・PCを動かした・PCを強化した時の後始末と、1秒ごとの表示更新 */
+function tickDesk(p, n) {
+  const D = p.desk, it = pcItem(p), a = call("getPosition", p.id)
+  if (!it || it.u !== D.u || it.v !== D.v || p.room !== D.r) return closeDesk(p)
+  if (it.lv !== D.lv) { const q = [D.page, D.arg, D.stack]; closeDesk(p); openDesk(p); if (p.desk) { p.desk.page = q[0]; p.desk.arg = q[1]; p.desk.stack = q[2]; deskShow(p) } return }
+  const m = mid(roomRel(D.r, D.u, 0, D.v))
+  if (a && Math.hypot(a[0] - m[0], a[2] - m[2]) > 6.2) return closeDesk(p)
+  if (a && Math.hypot(a[0] - D.seat[0], a[2] - D.seat[1]) > 0.9 && !p.qte) return closeDesk(p)     /* 歩き出したら席を立つ */
+  if (D.dirty || n % 20 === 0) deskShow(p)
+}
+
+/* ---- 画面の各ページ。{ title, body: [行 または [行, 色]], items: [{ t 名前, s 補足, go: [ページ, 引数] または run, off 押せない理由, hot 強調 }] } ---- */
+const PAGES = {
+  home: (p, T) => {
+    const now = nowMs(), g = trendAt(now), n = matList(p).reduce((a, m) => a + matRow(p, m[0], m[2])[m[1]], 0), h = GAMES[hotGame(now) - 1], J = p.job, F = p.misc.flame
+    return {
+      title: T("デスクトップ", "Desktop"),
+      body: [T("登録者 ", "Subs ") + fmt(p, p.subs - hidden(p, "subs")), T("コイン ", "Coins ") + comma(p.coins - hidden(p, "coins")), T("総再生 ", "Total views ") + fmt(p, p.totalViews - hidden(p, "views")), T("素材 ", "Footage ") + n + T("個", ""),
+        [T("トレンド ", "Trend ") + gName(p, g) + " x2.0", GENRES[g].color], [T("話題のゲーム ", "Hot game ") + tp(p, [h.jp, h.en]), "#6EC6FF"],
+        J ? [(J.up ? T("アップロード中 ", "Uploading ") : T("書き出し中 ", "Rendering ")) + Math.floor(jobPct(J, now)) + "%", "#7CFC8A"] : "", F ? [T("炎上中。メールから謝罪動画を投稿", "Backlash. Post an apology from Mail"), "#FF6666"] : ""],
+      items: [
+        { t: T("動画編集", "Video editor"), s: n ? T("素材 ", "Footage ") + n : T("素材なし", "No footage"), go: ["edit"] },
+        { t: T("動画と分析", "Videos and analytics"), s: p.videos + T("本", " videos"), go: ["videos", 0] },
+        { t: T("ゲーム", "Games"), s: T("所持 ", "Owned ") + Object.keys(p.games).length + "/" + GAMES.length, go: ["games"] },
+        { t: T("おうち撮影", "Home studio"), s: T("雑談・歌・開封・イラスト", "Talk, sing, unbox, draw"), go: ["studio"] },
+        { t: T("ライブ配信", "Live stream"), s: p.subs >= CFG.liveMinSubs ? "" : T("登録者 1万人 で解放", "Unlocks at 10,000 subs"), go: ["live"], off: p.subs >= CFG.liveMinSubs ? null : ["登録者 1万人 で解放されます", "Unlocks at 10,000 subscribers"] },
+        { t: T("受信メール", "Mail"), s: F ? T("重要", "Urgent") : p.misc.spon ? T("新着 1件", "1 new") : "", go: ["mail"], hot: !!(F || p.misc.spon) },
+        { t: T("PCの管理", "System"), s: T("性能・強化・電源", "Specs, upgrades, power"), go: ["system"] }
+      ]
+    }
+  },
+  work: (p, T) => {
+    if (p.edit) return { title: T("動画編集中", "Editing"), body: [gName(p, p.edit.g) + " [" + RARES[p.edit.r].n + "]", T("カット ", "Cut ") + Math.min(3, p.edit.round + 1) + T("/3  成功 ", "/3  hits ") + p.edit.hits] }
+    if (p.live) return { title: "LIVE" + (p.live.x ? "  " + xName(p, GAMING, p.live.x) : ""), body: [T("視聴者 ", "Viewers ") + comma(p.live.view), T("最高 ", "Peak ") + comma(p.live.peak), T("スパチャ ", "Super Chats ") + p.live.chats + "  +" + comma(p.live.money), T("残り ", "Time left ") + Math.max(0, Math.ceil((p.live.end - nowMs()) / 1000)) + "s"] }
+    return { title: p.run.g === GAMING ? xName(p, GAMING, p.run.x) : gName(p, p.run.g), body: [T("撮影中 ", "Recording ") + Math.min(3, p.run.i + 1) + "/3", T("成功 ", "Cleared ") + p.run.won] }
+  },
+  edit: (p, T) => {
+    const L = matList(p), J = p.job, now = nowMs()
+    return {
+      title: T("動画編集: 素材を選ぶ", "Editor: pick footage"),
+      body: [L.length ? T("右から素材を選んでください", "Pick footage on the right") : T("素材がありません。街のロケ地か「おうち撮影」「ゲーム」で撮影しましょう", "No footage. Film in town, or use Home studio or Games"), T("編集の成功判定 ", "Edit zone ") + cut(zoneSize(p) * 100, 1) + "%", T("機材の再生数効果 +", "Gear views +") + cut(gear(p).view * 100, 1) + "%",
+        J ? [(J.up ? T("前の動画をアップロード中 ", "Uploading the last video ") : T("前の動画を書き出し中 ", "Rendering the last video ")) + Math.floor(jobPct(J, now)) + "%", "#7CFC8A"] : ""],
+      items: L.map((m) => ({ t: "[" + RARES[m[1]].n + "] " + (m[2] ? xName(p, m[0], m[2]) : gName(p, m[0])), s: (m[2] ? gName(p, m[0]) + "  " : "") + "x" + matRow(p, m[0], m[2])[m[1]] + (m[0] === trendAt(now) ? T("  トレンド", "  Trending") : ""), go: ["style", m] }))
+    }
+  },
+  style: (p, T, m) => {
+    const H = homeFx(p, m[0], m[2], nowMs()), th = THUMBS[p.misc.th], go = (k) => () => { deskHome(p); startEdit(p, k, m) }, c = p.misc.collab, s = p.misc.spon
+    return {
+      title: "[" + RARES[m[1]].n + "] " + (m[2] ? xName(p, m[0], m[2]) : gName(p, m[0])),
+      body: [H.ep ? T("今回は第", "Episode ") + H.ep + T("話 / 全", " of ") + GAMES[m[2] - 1].eps + T("話", "") : "", GENRES[m[0]].home || m[2] ? T("内容の倍率 x", "Content bonus x") + cut(H.m, 2) : "", m[0] === trendAt(nowMs()) ? [T("トレンド x2.0", "Trending x2.0"), "#FFD700"] : "", s && s.g === m[0] ? [T("企業案件の対象 +", "Sponsor bonus +") + comma(s.r), "#7CFC8A"] : "", c ? [T("コラボ +50%", "Collab +50%"), "#FF9BD2"] : "",
+        T("サムネイル: ", "Thumbnail: ") + T(th[0], th[1]), T(th[2], th[3])],
+      items: [{ t: T("ショート動画を作る", "Make a Short"), s: T("登録者が伸びやすい", "Better for subs"), run: go("short"), hot: true }, { t: T("長尺動画を作る", "Make a long video"), s: T("収益が高い", "Better income"), run: go("long"), hot: true }]
+        .concat(THUMBS.map((x, i) => ({ t: T("サムネ: ", "Thumb: ") + T(x[0], x[1]), s: i === p.misc.th ? T("選択中", "Selected") : "", run: () => { p.misc.th = i; mark(p, "misc") } })))
+    }
+  },
+  videos: (p, T, sort) => {
+    const S = [["新しい順", "Newest", "n"], ["視聴回数順", "Most views", "v"], ["収益順", "Most income", "co"], ["登録者順", "Most subs", "sb"]], q = S[sort || 0], L = p.vids.slice().sort((a, b) => b[q[2]] - a[q[2]] || b.n - a.n), sum = (k) => p.vids.reduce((a, v) => a + v[k], 0)
+    return {
+      title: T("動画と分析", "Videos and analytics"),
+      body: [T("動画 ", "Videos ") + comma(p.videos) + T("本  総再生 ", "  Total views ") + comma(p.totalViews), T("[直近", "[Last ") + p.vids.length + T("本の合計]", " videos]"), T("高評価 ", "Likes ") + comma(sum("l")) + T("  低評価 ", "  Dislikes ") + comma(sum("d")), T("コメント ", "Comments ") + comma(sum("c")), T("収益 +", "Income +") + comma(sum("co"))],
+      items: [{ t: T("チャンネル全体の分析", "Channel analytics"), go: ["channel"] }, { t: T("並び順: ", "Sort: ") + T(q[0], q[1]), run: () => deskSwap(p, "videos", ((sort || 0) + 1) % S.length) }]
+        .concat(L.map((v) => ({ t: "#" + v.n + " " + vTitle(p, v), s: T("視聴 ", "Views ") + fmt(p, v.v) + T("  高評価 ", "  Likes ") + fmt(p, v.l) + "  +" + fmt(p, v.co), hot: !!(v.f & FLAG.viral), go: ["video", { n: v.n, k: 0 }] })))
+    }
+  },
+  channel: (p, T) => ({ title: T("チャンネル全体の分析", "Channel analytics"), body: analytics(p).split("\n").flatMap((l) => l.split("  ")).concat([[T("[機材の効果]", "[Gear effects]"), "#FFD700"]], statsText(p).split("\n")), items: [] }),
+  /* 動画1本。右のボタンで分析の種類を切り替える */
+  video: (p, T, a) => {
+    const v = p.vids.find((x) => x.n === a.n)
+    if (!v) return { title: T("動画が見つかりません", "Video not found"), items: [] }
+    return { title: "#" + v.n + " " + vTitle(p, v), body: [[tp(p, VTABS[a.k][0]), "#FFD700"]].concat(VTABS[a.k][1](p, v, vStat(v), T)), items: VTABS.map((x, i) => ({ t: tp(p, x[0]), s: i === a.k ? T("表示中", "Showing") : "", run: () => { p.desk.arg = { n: a.n, k: i } } })) }
+  },
+  games: (p, T) => {
+    const now = nowMs(), hot = hotGame(now), sale = saleGame(now)
+    return {
+      title: T("ゲームストアとライブラリ", "Game store and library"),
+      body: [T("購入したゲームを実況できます", "Buy a game, then record it"), T("コイン ", "Coins ") + comma(p.coins), [T("話題 x1.5: ", "Hot x1.5: ") + xName(p, GAMING, hot), "#FFD700"], [T("30%引き: ", "30% off: ") + xName(p, GAMING, sale), "#7CFC8A"], T("入れ替わりまで ", "Changes in ") + clock(CFG.trendMs * 2 - (now % (CFG.trendMs * 2)))],
+      items: GAMES.map((G, i) => ({ t: tp(p, [G.jp, G.en]), s: (p.games[i + 1] ? T("所持", "Owned") : comma(gamePrice(i + 1, now)) + T(" コイン", " coins")) + (i + 1 === hot ? T("  話題", "  Hot") : "") + (i + 1 === sale && !p.games[i + 1] ? T("  セール", "  Sale") : ""), hot: !!p.games[i + 1], go: ["game", i + 1] }))
+    }
+  },
+  game: (p, T, x) => {
+    const G = GAMES[x - 1], own = p.games[x], now = nowMs(), H = homeFx(p, GAMING, x, now), no = own ? homeBlock(p, GAMING, x) : null, price = gamePrice(x, now), lv = pcItem(p) ? pcItem(p).lv : 0
+    return {
+      title: tp(p, [G.jp, G.en]),
+      body: [T("ジャンル: ", "Type: ") + tp(p, G.type), T("必要なPC: Lv", "Needs PC Lv") + G.pc + T("（今は Lv", " (yours is Lv") + lv + T("）", ")"), T("人気 x", "Popularity x") + G.pop + T("  難しさ ", "  Difficulty ") + "|".repeat(1 + Math.round(G.d * 4)) + ".".repeat(4 - Math.round(G.d * 4)),
+        G.eps ? T("物語: ", "Story: ") + (own ? own[1] : 0) + "/" + G.eps + T("話", " episodes") + (own && own[1] >= G.eps ? T("（クリア済み）", " (cleared)") : "") : T("何度でも遊べる作品", "Endless game"), own ? T("投稿した動画 ", "Videos posted ") + own[0] + T("本", "") : "",
+        T("次の動画の倍率 x", "Next video bonus x") + cut(H.m, 2), H.hot ? [T("今話題のゲームです", "Everyone is watching this now"), "#FFD700"] : "", fatigue(p, GAMING, x) < 0.8 ? [T("視聴者が飽き気味です", "Viewers are getting tired of it"), "#FFB347"] : ""],
+      items: own ? [{ t: T("実況プレイを撮影", "Record a playthrough"), s: G.eps && own[1] < G.eps ? T("第", "Episode ") + (own[1] + 1) + T("話", "") : "", run: () => startHome(p, GAMING, x), off: no, hot: !no },
+        { t: T("このゲームを配信", "Stream this game"), s: p.subs < CFG.liveMinSubs ? T("登録者 1万人 で解放", "Unlocks at 10,000 subs") : "", run: () => startLive(p, x), off: no || (p.subs < CFG.liveMinSubs ? ["登録者 1万人 で解放されます", "Unlocks at 10,000 subscribers"] : null) }]
+        : [{ t: T("購入する", "Buy"), s: comma(price) + T(" コイン", " coins"), run: () => buyGame(p, x), hot: true, off: p.coins < price ? ["コインが足りません（必要: " + comma(price) + "）", "Not enough coins (need " + comma(price) + ")"] : null }]
+    }
+  },
+  studio: (p, T) => ({
+    title: T("おうち撮影", "Home studio"),
+    body: [T("自分の部屋で素材を撮影します", "Film without leaving your room"), T("3段のミニゲームに成功するほど高レア", "Clear more of the 3 steps for rarer footage"), T("同じジャンルが続くと少しずつ飽きられます", "Repeating a genre slowly bores viewers")],
+    items: [TALK, SONG, REVIEW, ART].map((g) => { const no = homeBlock(p, g, 1); return { t: gName(p, g), s: no ? tp(p, no) : "x" + cut(fatigue(p, g, 0), 2), go: ["shoot", g] } })
+  }),
+  shoot: (p, T, g) => {
+    const no = homeBlock(p, g, 1), hard = (d) => T("難しさ ", "Difficulty ") + "|".repeat(1 + Math.round(d * 4)) + ".".repeat(4 - Math.round(d * 4))
+    const items = g === TALK ? TOPICS.map((x, i) => ({ t: tp(p, x), run: () => startHome(p, g, i + 1) }))
+      : g === REVIEW ? PRODUCTS.map((x, i) => ({ t: tp(p, [x.jp, x.en]), s: comma(x.price) + T(" コイン  再生 x", " coins  views x") + x.pop + (x.floor ? "  " + RARES[x.floor].n + T("以上確定", " or better") : ""), run: () => startHome(p, g, i + 1), off: p.coins < x.price ? ["コインが足りません", "Not enough coins"] : null }))
+      : (g === SONG ? SONGS : ARTS).map((x, i) => ({ t: tp(p, [x.jp, x.en]), s: hard(x.d) + (x.lucky ? T("  全成功でSR以上", "  All clear: SR or better") : ""), run: () => startHome(p, g, i + 1), off: no }))
+    if (g === ART && !p.misc.art) items.unshift({ t: T("お絵描きソフトを購入", "Buy drawing software"), s: comma(ART_PRICE) + T(" コイン（1回だけ）", " coins (one time)"), hot: true, run: () => { if (spend(p, ART_PRICE)) { p.misc.art = 1; mark(p, "misc"); sound(p, "cashRegister"); say(p, "お絵描きソフトを購入しました", "Drawing software installed", "#7CFC8A") } } })
+    return { title: gName(p, g), body: [no ? [tp(p, no), "#FFB347"] : T("右から選ぶと撮影が始まります", "Pick one to start recording"), g === REVIEW ? T("商品は1回の撮影で使い切ります", "Each product is used up by one recording") : "", g === trendAt(nowMs()) ? [T("トレンド x2.0", "Trending x2.0"), "#FFD700"] : ""].concat(HOME_STEPS[g].map((x, i) => (i + 1) + ". " + tp(p, [x[1], x[2]]))), items }
+  },
+  live: (p, T) => {
+    const cd = (p.cd.live || 0) - nowMs()
+    return {
+      title: T("ライブ配信", "Live stream"), body: [CFG.liveSeconds + T("秒間の生配信。スパチャが飛んできます", " seconds of live streaming with Super Chats"), T("話題のゲームほど人が集まります", "Hot games draw more viewers"), cd > 0 ? [T("次の配信まで ", "Next stream in ") + clock(cd), "#FFB347"] : ""],
+      items: [{ t: T("雑談配信", "Just chatting"), run: () => startLive(p, 0) }].concat(Object.keys(p.games).map(Number).map((x) => ({ t: xName(p, GAMING, x), s: T("視聴者 x", "Viewers x") + cut(homeFx(p, GAMING, x, nowMs()).m, 2), run: () => startLive(p, x), off: homeBlock(p, GAMING, x) })))
+    }
+  },
+  mail: (p, T) => {
+    const s = p.misc.spon, F = p.misc.flame, items = []
+    if (F) items.push({ t: T("謝罪動画を投稿", "Post an apology video"), s: T("登録者 +", "Subs +") + comma(F.lost), hot: true, run: () => apologize(p) })
+    if (s) items.push({ t: T("この案件の動画を作る", "Make this video"), go: ["edit"] }, { t: T("案件を断る", "Decline the deal"), run: () => declineSpon(p) })
+    return { title: T("受信メール", "Mail"), body: [F ? [T("炎上しています。登録者 -", "Backlash. Subs -") + comma(F.lost), "#FF6666"] : "", s ? [T("差出人: ", "From: ") + tp(p, SPONSORS[s.c]), "#7CFC8A"] : T("新しい企業案件はありません", "No sponsor deals right now"), s ? T("依頼: 「", "Request: a ") + gName(p, s.g) + T("」の動画", " video") : "", s ? T("報酬 +", "Reward +") + comma(s.r) + T(" コイン", " coins") : "", s ? T("期限 ", "Expires in ") + clock(s.exp - nowMs()) : ""], items }
+  },
+  system: (p, T) => {
+    const m = p.misc.pc, cap = partCap(p), it = p.items.find((i) => i.t === "pc"), eff = { cpu: (v) => T("書き出し時間 ", "Render time ") + Math.round(v * 100) + "%", gpu: (v) => T("再生数 +", "Views +") + Math.round(v * 100) + "%", ram: (v) => T("編集判定 +", "Edit zone +") + cut(v * 100, 1) + "%", ssd: (v) => T("起動 ", "Startup ") + v + T("秒", "s") }
+    const cost = PC_PRICE[it.lv + 1], poor = (n) => (p.coins < n ? ["コインが足りません（必要: " + comma(n) + "）", "Not enough coins (need " + comma(n) + ")"] : null)
+    return {
+      title: T("PCの管理  Lv", "System  Lv") + it.lv, body: taskInfo(p).split("\n").concat(Object.keys(PARTS).map((k) => tp(p, [PARTS[k].jp, PARTS[k].en]) + " Lv" + m[k] + "  " + eff[k](PARTS[k].v[m[k] - 1]))),
+      items: [{ t: it.lv < 5 ? T("PC本体を Lv", "Upgrade PC to Lv") + (it.lv + 1) + T(" に強化", "") : T("PC本体は最大", "PC is at max"), s: it.lv < 5 ? comma(cost) + T(" コイン", " coins") : "", off: it.lv < 5 ? poor(cost) : ["PCは最大レベルです", "Your PC is at max level"], run: () => buyItem(p, "pc") }]
+        .concat(Object.keys(PARTS).map((k) => { const lv = m[k], full = lv >= 5, lock = !full && lv >= cap; return { t: tp(p, [PARTS[k].jp, PARTS[k].en]) + (full ? T(" 最大", " MAX") : " Lv" + (lv + 1)), s: full ? "" : lock ? T("PC本体 Lv", "Needs PC Lv") + lv + T(" が必要", "") : comma(PART_PRICE[lv + 1]) + T(" コイン  ", " coins  ") + eff[k](PARTS[k].v[lv]), off: full ? ["このパーツは最大です", "This part is at max level"] : lock ? ["PC本体のLvを上げると取り付けられます", "Upgrade the PC itself first"] : poor(PART_PRICE[lv + 1]), run: () => buyPart(p, k) } }),
+          [{ t: T("シャットダウン", "Shut down"), run: () => pcOff(p) }])
+    }
+  }
+}
+function buyGame(p, x) {
+  const G = GAMES[x - 1]
+  if (p.games[x]) return
+  if (!spend(p, gamePrice(x, nowMs()))) return
+  p.games[x] = [0, 0]
+  mark(p, "games")
+  sound(p, "cashRegister")
+  say(p, "「" + G.jp + "」を購入しました。「実況プレイを撮影」で始められます", "Bought " + G.en + ". Choose Record a playthrough to start", "#7CFC8A")
 }
 
 /* ============================ 動画の編集と投稿 ============================ */
 function matList(p) {
   const a = []
-  for (let r = 3; r >= 0; r--) for (const g of PLAY) if (p.mats[g][r] > 0) a.push([g, r])
+  for (let r = 3; r >= 0; r--) for (const g of PLAY) {
+    if (p.mats[g][r] > 0) a.push([g, r, 0])
+    xList(g).forEach((_, i) => { if (matRow(p, g, i + 1)[r] > 0) a.push([g, r, i + 1]) })
+  }
   return a
 }
-const matText = (p, g, r) => "[" + RARES[r].n + "] " + gName(p, g) + " x" + p.mats[g][r] + (g === trendAt(nowMs()) ? t(p.id, " (トレンド)", " (trending)") : "")
-const matKey = (s) => String(s).split(" x")[0]     /* 個数やトレンド表示が変わっても同じ素材と分かる部分 */
+const xName = (p, g, x) => (x && xList(g)[x - 1] ? tp(p, [xList(g)[x - 1].jp, xList(g)[x - 1].en]) : "")
 function pcItem(p) { return p.items.find((i) => i.t === "pc" && i.u != null) }
 function atPc(p) {
   const pc = pcItem(p)
@@ -1279,18 +1717,17 @@ function atPc(p) {
   return false
 }
 function zoneSize(p) { return clamp(0.14 + gear(p).zone, 0.14, 0.45) }
-function startEdit(p, style, input) {
+function startEdit(p, style, sel) {
   if (!atPc(p) || busy(p)) return
   if (p.job) return say(p, "前の動画を" + (p.job.up ? "アップロード" : "書き出し") + "中です（残り " + Math.max(0, Math.ceil((p.job.t0 + p.job.render + p.job.upload - nowMs()) / 1000)) + "秒）", "The last video is still " + (p.job.up ? "uploading" : "rendering") + " (" + Math.max(0, Math.ceil((p.job.t0 + p.job.render + p.job.upload - nowMs()) / 1000)) + "s)", "#FFB347")
   if (p.run) cancelRun(p, true)
   endReveal(p)
   const list = matList(p)
   if (!list.length) return say(p, "素材がありません。街のロケ地で撮影しましょう", "No footage. Go film at a spot in town", "#FFB347")
-  const m = input ? (p.matOpt || {})[matKey(input)] : list[0]     /* 未選択なら一番レアな素材 */
-  if (!m || p.mats[m[0]][m[1]] < 1) { dirtyShop(p, "create"); return say(p, "その素材はもうありません。選び直してください", "That footage is gone. Please pick again", "#FFB347") }
-  p.mats[m[0]][m[1]]--
-  mark(p, "mats")
-  p.edit = { g: m[0], r: m[1], s: style, round: 0, hits: 0 }
+  const m = sel || list[0]
+  if (matRow(p, m[0], m[2])[m[1]] < 1) return say(p, "その素材はもうありません。選び直してください", "That footage is gone. Please pick again", "#FFB347")
+  giveMat(p, m[0], m[1], m[2], -1)
+  p.edit = { g: m[0], r: m[1], x: m[2], s: style, round: 0, hits: 0 }
   closeShop(p)
   say(p, "編集開始: 中央の枠で止めろ（3回勝負）", "Editing: stop the marker in the center zone (3 rounds)", "#6EC6FF")
   laterFor(p, 500, () => editRound(p))
@@ -1304,7 +1741,7 @@ function editRound(p) {
     label: [st(t(p.id, "編集 ", "EDIT ") + (e.round + 1) + "/3   " + t(p.id, "成功 ", "Hits ") + e.hits, "#FFD700")], icon: "", scale: 1, rotation: 0
   })
   if (!ok) {
-    p.mats[e.g][e.r]++; mark(p, "mats"); p.edit = null
+    giveMat(p, e.g, e.r, e.x, 1); p.edit = null
     say(p, "編集画面を開けませんでした。素材は返却しました", "Could not open the editor. Your footage was returned", "#FF8888")
   }
 }
@@ -1332,14 +1769,40 @@ function commitVideo(p, e) {
   if (v.f & FLAG.flame) p.misc.flame = { lost: v.lost, until: nowMs() + CFG.eco.flameMs }
   if (v.f & FLAG.sponsor) { p.misc.spon = null; p.nextSpon = nowMs() + rnd(60, 120) * 1000 }
   if (v.f & FLAG.collab) p.misc.collab = null
-  mark(p, "misc"); dirtyShop(p, "pc")
+  if (v.g === GAMING && v.gm && p.games[v.gm]) {
+    const G = GAMES[v.gm - 1], rec = p.games[v.gm]
+    rec[0]++
+    if (v.ep) rec[1] = v.ep
+    mark(p, "games")
+    if (v.ep && v.ep === G.eps) say(p, "「" + G.jp + "」の実況シリーズが完結しました。完結編は再生数 1.5倍", "Your " + G.en + " series is complete. The finale gets x1.5 views", "#FFD700")
+  }
+  mark(p, "misc"); deskDirty(p)
   publish(p, v)
+}
+/* 話題のゲームとセールは10分ごとに交代。時刻だけで決まる */
+const gameSlot = (ms) => Math.floor(ms / (CFG.trendMs * 2))
+const hotGame = (ms) => 1 + (hash(gameSlot(ms) * 7 + 3) % GAMES.length)
+const saleGame = (ms) => 2 + (hash(gameSlot(ms) * 13 + 5) % (GAMES.length - 1))
+const gamePrice = (x, ms) => Math.round(GAMES[x - 1].price * (x === saleGame(ms) ? 0.7 : 1))
+/* 同じ内容が続くと視聴者が飽きる。直近8本のうち同じ内容の本数で決まる */
+function fatigue(p, g, x) { const n = p.vids.slice(-8).filter((v) => v.g === g && (v.gm || 0) === (x || 0)).length; return Math.max(0.6, Math.pow(0.94, n)) }
+/* 自宅ジャンルの再生数倍率。ゲームは人気・話題・物語の進みでも変わる */
+function homeFx(p, g, x, now) {
+  if (g === GAMING && x) {
+    const G = GAMES[x - 1], done = (p.games[x] || [0, 0])[1], ep = G.eps && done < G.eps ? done + 1 : 0, hot = x === hotGame(now)
+    return { m: G.pop * fatigue(p, g, x) * (hot ? 1.5 : 1) * (!G.eps ? 1 : !ep ? 0.75 : ep === G.eps ? 1.5 : ep === 1 ? 1.1 : 1), ep, hot }
+  }
+  if (g === REVIEW && x) return { m: PRODUCTS[x - 1].pop * fatigue(p, g, x), ep: 0 }
+  return { m: GENRES[g].home ? fatigue(p, g, 0) : 1, ep: 0 }
 }
 /* 素材レア度 x クオリティ x 機材 x トレンド などから1本の成績を出す（状態は変えない） */
 function makeVideo(p, e) {
   const G = gear(p), S = STYLES[e.s], E = CFG.eco, now = nowMs()
   let f = 0
   let v = (E.baseViews + E.reachK * Math.pow(p.subs, E.reachP)) * RARES[e.r].mul * QUALS[e.hits].mul * (1 + G.view) * S.view * rnd(0.8, 1.25)
+  const H = homeFx(p, e.g, e.x || 0, now)
+  v *= H.m
+  if (H.hot) f |= FLAG.hot
   if (e.g === trendAt(now)) { v *= CFG.trendMul; f |= FLAG.trend }
   if (p.misc.collab) { v *= CFG.collabMul; f |= FLAG.collab }
   if (Math.random() < S.viral + G.viral + (p.misc.th === 1 ? 0.02 : 0) + (e.r === 3 ? 0.04 : 0) + (e.hits === 3 ? 0.03 : 0)) { v *= rnd(S.vMin, S.vMax); f |= FLAG.viral }
@@ -1359,10 +1822,11 @@ function makeVideo(p, e) {
   if (th === 2) { likes *= 0.85; dis *= 5; sb *= 0.9 }
   let lost = 0
   if (f & FLAG.flame) { likes *= 0.4; dis = likes * rnd(2, 4); com *= 5; lost = Math.ceil(p.subs * rnd(0.05, 0.09)) }
-  if (p.misc.spon && p.misc.spon.g === e.g) { co += p.misc.spon.r; f |= FLAG.sponsor }
+  let sp = 0
+  if (p.misc.spon && p.misc.spon.g === e.g) { sp = p.misc.spon.r; co += sp; f |= FLAG.sponsor }
   return {
     n: p.videos + 1, g: e.g, s: STYLE_KEYS.indexOf(e.s), r: e.r, q: e.hits, v, l: Math.round(likes), d: Math.round(dis), c: Math.round(com),
-    sb: Math.round(sb) - lost, co: Math.round(co), f, ti: Math.floor(Math.random() * TITLES[e.g].length), ts: Math.floor(now / 1000), lost
+    sb: Math.round(sb) - lost, co: Math.round(co), f, ti: Math.floor(Math.random() * TITLES[e.g].length), ts: Math.floor(now / 1000), lost, gm: e.x || 0, ep: H.ep, sp
   }
 }
 /* 成績を確定・保存してから、数秒かけて数字が伸びる演出を見せる */
@@ -1372,7 +1836,7 @@ function publish(p, v) {
   p.videos++
   p.totalViews += v.v
   p.subs = Math.max(0, p.subs + v.sb)
-  p.vids.push({ n: v.n, g: v.g, s: v.s, r: v.r, q: v.q, v: v.v, l: v.l, d: v.d, c: v.c, sb: v.sb, co: v.co, f: v.f, ti: v.ti, ts: v.ts })
+  p.vids.push({ n: v.n, g: v.g, s: v.s, r: v.r, q: v.q, v: v.v, l: v.l, d: v.d, c: v.c, sb: v.sb, co: v.co, f: v.f, ti: v.ti, ts: v.ts, gm: v.gm || 0, ep: v.ep || 0, sp: v.sp || 0 })
   while (p.vids.length > CFG.videoKeep) p.vids.shift()
   p.coins += v.co
   mark(p, "videos", "totalViews", "subs", "coins", "vlog")
@@ -1380,13 +1844,13 @@ function publish(p, v) {
   syncCoins(p)
   flush(p)
   sound(p, "phoneNotify")
-  dirtyShop(p, "create", "videos")
+  deskDirty(p)
 }
 function tickReveal(p, now) {
   const R = p.rev, x = clamp((now - R.t0) / R.ms, 0, 1), k = x * x * (3 - 2 * x), v = R.v
   R.views = Math.round(v.v * (1 - k)); R.coins = Math.round(v.co * (1 - k)); R.subs = Math.round(R.all.subs * (1 - k))
   lower(p, [
-    st("#" + v.n + " " + tp(p, TITLES[v.g][v.ti]) + "\n", "#FFFFFF", 16, "700"),
+    st("#" + v.n + " " + vTitle(p, v) + "\n", "#FFFFFF", 16, "700"),
     st(t(p.id, "再生 ", "Views ") + comma(v.v * k), "#6EC6FF", 22, "700"),
     st("   " + t(p.id, "高評価 ", "Likes ") + comma(v.l * k), "#7CFC8A", 16),
     st("   " + t(p.id, "登録者 ", "Subs ") + (R.all.subs >= 0 ? "+" : "-") + comma(Math.abs(R.all.subs) * k), R.all.subs >= 0 ? "#FFD700" : "#FF6666", 16),
@@ -1407,11 +1871,11 @@ function endReveal(p) {
   if (v.f & FLAG.flame) {
     big(p, "炎上", "BACKLASH", "#FF4444", 3500)
     sound(p, "sirenWail", 0.4)
-    say(p, "炎上しました。登録者 -" + comma(v.lost) + "、収益が低下中。PCから [謝罪動画を投稿] で回復できます", "Backlash! Subs -" + comma(v.lost) + " and lower income. Post an apology from your PC to recover", "#FF6666")
+    say(p, "炎上しました。登録者 -" + comma(v.lost) + "、収益が低下中。PCの「受信メール」から謝罪動画を投稿すると回復できます", "Backlash! Subs -" + comma(v.lost) + " and lower income. Post an apology from Mail on your PC to recover", "#FF6666")
   }
   for (const l of videoLines(p, v)) call("sendMessage", p.id, l[0], { color: l[1] })
   checkAwards(p)
-  dirtyShop(p, "create", "videos", "gear", "furn")
+  dirtyShop(p, "gear", "furn"); deskDirty(p)
 }
 function checkAwards(p) {
   for (const w of AWARDS) {
@@ -1435,6 +1899,7 @@ function flagText(p, f) {
   if (f & FLAG.viral) a.push(t(p.id, "バズ", "Viral"))
   if (f & FLAG.flame) a.push(t(p.id, "炎上", "Backlash"))
   if (f & FLAG.flashy) a.push(t(p.id, "派手なサムネ", "Flashy thumbnail"))
+  if (f & FLAG.hot) a.push(t(p.id, "話題のゲーム x1.5", "Hot game x1.5"))
   if (f & FLAG.bait) a.push(t(p.id, "釣りタイトル", "Clickbait"))
   return a.join(", ")
 }
@@ -1443,12 +1908,80 @@ function comments(p, v) {
   return [L[v.n % L.length], L[(v.n * 3 + 1) % L.length]].filter((c, i, a) => i === 0 || c !== a[0]).map((c) => tp(p, c))
 }
 const styleText = (p, v) => (v.s === 2 ? gName(p, APOLOGY) : tp(p, [STYLES[STYLE_KEYS[v.s]].jp, STYLES[STYLE_KEYS[v.s]].en]))
+function vTitle(p, v) {
+  const base = tp(p, TITLES[v.g][v.ti] || TITLES[v.g][0]), n = xName(p, v.g, v.gm), G = v.g === GAMING && v.gm ? GAMES[v.gm - 1] : null
+  if (!n) return base
+  if (v.ep) return t(p.id, "『" + n + "』", n + " - ") + (v.ep === G.eps ? t(p.id, "完結編", "The Finale") : t(p.id, "実況プレイ #", "Let's Play #") + v.ep)
+  return t(p.id, "『" + n + "』", n + " - ") + base
+}
+/* 1本の動画の細かい分析。保存した成績・品質・サムネ・トレンドから計算し、同じ動画なら何度見ても同じ値になる */
+function vStat(v) {
+  const S = v.s === 0, U = (k) => (hash(v.n * 131 + v.ts % 9973 + k * 7) % 1000) / 1000, has = (k) => (v.f & k ? 1 : 0), bait = has(FLAG.bait), flashy = has(FLAG.flashy), viral = has(FLAG.viral)
+  const o = {}
+  o.len = v.s === 2 ? 180 + Math.floor(U(1) * 240) : S ? 20 + Math.floor(U(1) * 38) : 480 + Math.floor(U(1) * 1000)
+  o.ctr = +cut(clamp(2.6 + v.q * 0.6 + v.r * 0.7 + flashy * 1.8 + bait * 3.2 + has(FLAG.trend) * 1.2 + viral * 1.4 + U(2) * 1.6, 1.5, 18), 1)
+  o.ret = +cut(clamp((S ? [56, 68, 80, 91] : [26, 34, 43, 53])[v.q] + v.r * 1.2 + U(3) * 5 - bait * 7, 12, 97), 1)
+  o.avg = Math.max(1, Math.round(o.len * o.ret / 100))
+  o.hours = v.v * o.avg / 3600
+  /* 流入元。合計が必ず100になるよう、端数は一番大きい所へ */
+  const w = S ? [74 + viral * 10, 4, 6, 9, 3, 4 + has(FLAG.flame) * 12] : [34 + has(FLAG.trend) * 10 + flashy * 4, 20 + viral * 14, 13 + (v.g === GAMING || v.g === REVIEW ? 9 : 0), 17, 6, 6 + has(FLAG.flame) * 18 + has(FLAG.collab) * 10]
+  const q = w.map((x, i) => x * (0.85 + U(10 + i) * 0.3)), sum = q.reduce((a, b) => a + b, 0)
+  o.src = q.map((x) => Math.round(x / sum * 100))
+  o.src[o.src.indexOf(Math.max(...o.src))] += 100 - o.src.reduce((a, b) => a + b, 0)
+  o.imp = Math.round(v.v * (o.src[0] + o.src[1] + o.src[2] + o.src[3]) / o.ctr)
+  o.uniq = Math.round(v.v / (1.06 + (S ? 0.16 : 0.08) + U(4) * 0.1))
+  o.fan = Math.round(clamp(46 - viral * 22 - has(FLAG.trend) * 8 - has(FLAG.collab) * 10 + U(5) * 14, 8, 80))          /* 登録者が占める割合 */
+  o.back = Math.round(clamp(o.fan * 0.9 + 12 + U(6) * 10, 10, 92))
+  const young = v.g === GAMING ? 12 : v.g === 6 || v.g === SONG ? 6 : v.g === 5 || v.g === REVIEW ? -8 : 0
+  o.age = [22 + young, 34 + young / 2, 26 - young / 2].map((x, i) => Math.round(x + U(20 + i) * 6 - 3)); o.age.push(100 - o.age[0] - o.age[1] - o.age[2])
+  o.dev = S ? [84, 9] : [58, 27]; o.dev = o.dev.map((x, i) => Math.round(x + U(30 + i) * 6 - 3)); o.dev.push(100 - o.dev[0] - o.dev[1])
+  o.share = Math.round(v.v * (0.002 + v.r * 0.0012 + viral * 0.006) * (0.8 + U(7) * 0.4)); o.save = Math.round(v.v * (0.0015 + v.q * 0.0012) * (0.8 + U(8) * 0.4))
+  /* 維持率の曲線 y = 100/(1+cx)。平均がちょうど平均視聴率になる c を探す */
+  let lo = 0.0001, hi = 200
+  for (let i = 0; i < 40; i++) { const c = (lo + hi) / 2; if (100 * Math.log(1 + c) / c > o.ret) lo = c; else hi = c }
+  o.curve = [0, 0.25, 0.5, 0.75, 1].map((x) => Math.round(100 / (1 + lo * x)))
+  o.like = v.l + v.d ? Math.round((v.l / (v.l + v.d)) * 100) : 0
+  o.rpm = v.v ? v.co / v.v * 1000 : 0
+  return o
+}
+const mmss = (n) => Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0")
+const pct1 = (a, b) => cut(b ? a / b * 100 : 0, 2) + "%"
+const signed = (n) => (n >= 0 ? "+" : "-") + comma(Math.abs(n))
+const bar10 = (x) => { const k = clamp(Math.round(x / 10), 0, 10); return "|".repeat(k) + ".".repeat(10 - k) }
+/* 動画1本の分析ページ。[見出し, 行を作る関数] */
+const VTABS = [
+  [["概要", "Overview"], (p, v, o, T) => [T("視聴回数 ", "Views ") + comma(v.v), T("高評価 ", "Likes ") + comma(v.l) + T("  低評価 ", "  Dislikes ") + comma(v.d) + "  (" + o.like + "%)", T("コメント ", "Comments ") + comma(v.c), T("登録者 ", "Subs ") + signed(v.sb), T("収益 +", "Income +") + comma(v.co) + T(" コイン", " coins"),
+    T("総再生時間 ", "Watch time ") + comma(o.hours) + T(" 時間", " hours"), T("素材 ", "Footage ") + RARES[v.r].n + T("  品質 ", "  Quality ") + QUALS[v.q].n + "  " + styleText(p, v), flagText(p, v.f) ? T("要因: ", "Factors: ") + flagText(p, v.f) : ""]],
+  [["リーチと流入元", "Reach"], (p, v, o, T) => [T("インプレッション ", "Impressions ") + comma(o.imp), T("クリック率 ", "Click rate ") + o.ctr + "%", T("ユニーク視聴者 ", "Unique viewers ") + comma(o.uniq), T("[流入元]", "[Traffic sources]")]
+    .concat((v.s === 0 ? [["ショートフィード", "Shorts feed"], ["関連動画", "Suggested"], ["検索", "Search"], ["登録チャンネル", "Subscriptions"], ["チャンネルページ", "Channel page"], ["外部サイト", "External"]] : [["ホーム画面", "Home"], ["関連動画", "Suggested"], ["検索", "Search"], ["登録チャンネル", "Subscriptions"], ["チャンネルページ", "Channel page"], ["外部サイト", "External"]]).map((x, i) => bar10(o.src[i]) + " " + o.src[i] + "%  " + tp(p, x)))],
+  [["視聴維持率", "Retention"], (p, v, o, T) => [T("動画の長さ ", "Length ") + mmss(o.len), T("平均視聴時間 ", "Average view ") + mmss(o.avg), T("平均視聴率 ", "Average viewed ") + o.ret + "%", T("[どこまで見られたか]", "[How far people watched]")].concat(o.curve.map((y, i) => bar10(y) + " " + y + "%  " + T("動画の", "at ") + i * 25 + T("%地点", "%")))],
+  [["視聴者層", "Audience"], (p, v, o, T) => [T("登録者 ", "Subscribed ") + o.fan + T("%  未登録 ", "%  Not subscribed ") + (100 - o.fan) + "%", T("リピーター ", "Returning ") + o.back + T("%  新規 ", "%  New ") + (100 - o.back) + "%", T("[年齢]", "[Age]")]
+    .concat(["13-17", "18-24", "25-34", "35+"].map((a, i) => bar10(o.age[i]) + " " + o.age[i] + "%  " + a), [T("スマホ ", "Phone ") + o.dev[0] + T("%  PC ", "%  PC ") + o.dev[1] + T("%  テレビ ", "%  TV ") + o.dev[2] + "%"])],
+  [["視聴者の反応", "Engagement"], (p, v, o, T) => [T("高評価率 ", "Like ratio ") + o.like + "%", T("高評価/視聴 ", "Likes per view ") + pct1(v.l, v.v), T("コメント/視聴 ", "Comments per view ") + pct1(v.c, v.v), T("共有 ", "Shares ") + comma(o.share), T("保存 ", "Saves ") + comma(o.save), T("1000再生で増えた登録者 ", "Subs per 1000 views ") + cut(v.v ? v.sb / v.v * 1000 : 0, 1), T("[コメント欄]", "[Top comments]")].concat(comments(p, v))],
+  [["収益", "Income"], (p, v, o, T) => [T("合計 +", "Total +") + comma(v.co) + T(" コイン", " coins"), T("広告 +", "Ads +") + comma(v.co - (v.sp || 0)), T("企業案件 +", "Sponsor +") + comma(v.sp || 0), T("1000再生あたり ", "Per 1000 views ") + cut(o.rpm, 1), T("再生1時間あたり ", "Per watch hour ") + cut(o.hours > 0 ? v.co / o.hours : 0, 1)]],
+  [["比較と改善点", "Compare"], (p, v, o, T) => {
+    const L = p.vids, rank = 1 + L.filter((x) => x.v > v.v).length, avg = L.reduce((a, x) => a + x.v, 0) / Math.max(1, L.length), same = L.filter((x) => x.g === v.g), sa = same.reduce((a, x) => a + x.v, 0) / Math.max(1, same.length), d = (a, b) => signed(Math.round((a / Math.max(1, b) - 1) * 100)) + "%"
+    return [T("直近", "Rank ") + L.length + T("本中 ", " videos: no. ") + rank + T("位", ""), T("全体の平均より ", "Vs average ") + d(v.v, avg), T("同ジャンルの平均より ", "Vs same genre ") + d(v.v, sa), T("[改善点]", "[How to improve]")].concat(advice(p, v, o).map((x) => tp(p, x)))
+  }]
+]
+function advice(p, v, o) {
+  const a = []
+  if (v.g === APOLOGY) return [["誠実な対応で信頼が戻りました", "An honest reply won back trust"]]
+  if (v.q <= 1) a.push(["編集の成功数を増やすと維持率が上がります", "More editing hits raise retention"])
+  if (v.r === 0) a.push(["撮影の達成度を上げ、レア素材を狙いましょう", "Film better to get rarer footage"])
+  if (o.ctr < 5) a.push(["サムネイルを派手にするとクリック率が上がります", "A flashy thumbnail raises the click rate"])
+  if (v.f & FLAG.bait) a.push(["釣りタイトルは低評価と炎上の原因になります", "Clickbait causes dislikes and backlash"])
+  if (p.vids.filter((x) => x.g === v.g && (x.gm || 0) === (v.gm || 0) && x.n < v.n && x.n >= v.n - 8).length >= 4) a.push(["同じ内容が続いています。別の企画も混ぜましょう", "Too much of the same. Mix in other videos"])
+  if (!(v.f & FLAG.trend)) a.push(["トレンドのジャンルなら再生数が2倍です", "Trending genres get double views"])
+  return a.length ? a.slice(0, 3) : [["この調子で続けましょう", "Keep it up"]]
+}
 function videoLines(p, v) {
-  const T = (a, b) => t(p.id, a, b), rate = v.l + v.d ? Math.round((v.l / (v.l + v.d)) * 100) : 0
+  const T = (a, b) => t(p.id, a, b), o = vStat(v)
   const a = [
-    ["#" + v.n + " " + tp(p, TITLES[v.g][v.ti] || TITLES[v.g][0]) + (v.g === APOLOGY ? "" : "  [" + gName(p, v.g) + " / " + styleText(p, v) + " / " + RARES[v.r].n + " / " + T("品質", "Quality ") + QUALS[v.q].n + "]"), "#FFFFFF"],
-    [T("視聴回数: ", "Views: ") + comma(v.v) + "   " + T("高評価: ", "Likes: ") + comma(v.l) + "   " + T("低評価: ", "Dislikes: ") + comma(v.d) + "   " + T("高評価率: ", "Like rate: ") + rate + "%   " + T("コメント: ", "Comments: ") + comma(v.c), "#6EC6FF"],
-    [T("登録者: ", "Subs: ") + (v.sb >= 0 ? "+" : "") + (v.sb < 0 ? "-" + comma(-v.sb) : comma(v.sb)) + "   " + T("収益: +", "Income: +") + comma(v.co) + T(" コイン", " coins"), "#FFD700"]
+    ["#" + v.n + " " + vTitle(p, v) + (v.g === APOLOGY ? "" : "  [" + gName(p, v.g) + " / " + styleText(p, v) + " / " + RARES[v.r].n + " / " + T("品質", "Quality ") + QUALS[v.q].n + "]"), "#FFFFFF"],
+    [T("視聴回数: ", "Views: ") + comma(v.v) + "   " + T("高評価: ", "Likes: ") + comma(v.l) + "   " + T("低評価: ", "Dislikes: ") + comma(v.d) + "   " + T("高評価率: ", "Like rate: ") + o.like + "%   " + T("コメント: ", "Comments: ") + comma(v.c), "#6EC6FF"],
+    [T("インプレッション: ", "Impressions: ") + comma(o.imp) + "   " + T("クリック率: ", "Click rate: ") + o.ctr + "%   " + T("平均視聴: ", "Avg view: ") + mmss(o.avg) + "/" + mmss(o.len) + " (" + o.ret + "%)   " + T("共有: ", "Shares: ") + comma(o.share), "#9FE0FF"],
+    [T("登録者: ", "Subs: ") + signed(v.sb) + "   " + T("収益: +", "Income: +") + comma(v.co) + T(" コイン", " coins"), "#FFD700"]
   ]
   const f = flagText(p, v.f)
   if (f) a.push([T("要因: ", "Factors: ") + f, "#C58BFF"])
@@ -1470,16 +2003,17 @@ function apologize(p) {
   say(p, "謝罪動画を投稿しました。登録者 +" + comma(F.lost) + " 回復、話題性ボーナス +" + comma(bonus), "Apology posted. Recovered " + comma(F.lost) + " subs, plus a buzz bonus of " + comma(bonus), "#7CFC8A")
   publish(p, { n: p.videos + 1, g: APOLOGY, s: 2, r: 0, q: 1, v, l: likes, d: Math.round(likes * rnd(0.2, 0.5)), c: Math.round(v * 0.02), sb: F.lost + bonus, co: Math.round(CFG.eco.coinK * Math.pow(v, CFG.eco.coinP)), f: 0, ti: 0, ts: Math.floor(nowMs() / 1000), lost: 0 })
 }
-function startLive(p) {
+/* x = 配信するゲームの番号。0 なら雑談配信 */
+function startLive(p, x) {
   if (!atPc(p) || busy(p)) return
   if (p.subs < CFG.liveMinSubs) return say(p, "ライブ配信は登録者 1万人 で解放されます", "Live streaming unlocks at 10,000 subscribers", "#FFB347")
   const cd = (p.cd.live || 0) - nowMs()
   if (cd > 0) return say(p, "次の配信まで残り " + Math.ceil(cd / 1000) + "秒", "Next stream in " + Math.ceil(cd / 1000) + "s", "#FFB347")
   endReveal(p)
   closeShop(p)
-  const base = Math.max(50, Math.round(p.subs * rnd(0.012, 0.03) * (1 + partVal(p, "gpu"))))
+  const base = Math.max(50, Math.round(p.subs * rnd(0.012, 0.03) * (1 + partVal(p, "gpu")) * (x ? homeFx(p, GAMING, x, nowMs()).m : 1)))
   if (p.run) cancelRun(p, true)
-  p.live = { end: nowMs() + CFG.liveSeconds * 1000, view: base, peak: base, sum: 0, money: 0, chats: 0 }
+  p.live = { end: nowMs() + CFG.liveSeconds * 1000, view: base, peak: base, sum: 0, money: 0, chats: 0, x: x || 0 }
   big(p, "配信開始", "LIVE NOW", "#FF4444", 2000)
   sound(p, "crowdCheer", 0.5)
   for (const id in P) if (P[id] !== p && P[id].loaded) say(P[id], p.name + " がライブ配信を開始しました", p.name + " started a live stream", "#FF8888")
@@ -1512,13 +2046,13 @@ function endLive(p) {
   say(p, "配信結果: 最高視聴者 " + comma(L.peak) + " / スパチャ " + L.chats + "件 +" + comma(L.money) + " コイン / 登録者 +" + comma(subs),
     "Stream result: peak " + comma(L.peak) + " viewers / " + L.chats + " Super Chats +" + comma(L.money) + " coins / +" + comma(subs) + " subs", "#FFD700")
   checkAwards(p)
-  dirtyShop(p, "create", "gear", "furn")
+  dirtyShop(p, "gear", "furn"); deskDirty(p)
 }
 function tickSponsor(p, now) {
   const s = p.misc.spon
   if (s) {
     if (now > s.exp) {
-      p.misc.spon = null; mark(p, "misc"); dirtyShop(p, "pc"); p.nextSpon = now + rnd(60, 120) * 1000
+      p.misc.spon = null; mark(p, "misc"); deskDirty(p); p.nextSpon = now + rnd(60, 120) * 1000
       say(p, "企業案件の期限が切れました", "The sponsor deal expired", "#BBBBBB")
     }
     return
@@ -1527,7 +2061,7 @@ function tickSponsor(p, now) {
   const g = pick(PLAY), c = Math.floor(Math.random() * SPONSORS.length)
   const r = Math.round((120 + 3.2 * Math.pow(p.subs, 0.66)) * rnd(0.8, 1.4) / 10) * 10
   p.misc.spon = { g, r, c, exp: now + 8 * 60000 }
-  mark(p, "misc"); dirtyShop(p, "pc")
+  mark(p, "misc"); deskDirty(p)
   sound(p, "messageReceive")
   const n = SPONSORS[c]
   say(p, "[企業案件] " + n[0] + ": 「" + GENRES[g].jp + "」の動画を投稿すると追加報酬 +" + comma(r) + " Coins", "[Sponsor] " + n[1] + ": post a " + GENRES[g].en + " video for a bonus of +" + comma(r) + " Coins", "#FFD700")
@@ -1554,7 +2088,8 @@ function tickTrend(now) {
     if (!p.loaded || !p.lang) continue
     if (!first) { big(p, "トレンド: " + GENRES[g].jp + " x2.0", "TREND: " + GENRES[g].en + " x2.0", GENRES[g].color, 4000); sound(p, "trumpetNote1", 0.5) }
     say(p, "[トレンド] 今バズっているジャンルは「" + GENRES[g].jp + "」。再生数 2.0倍", "[Trend] " + GENRES[g].en + " is hot right now. Views x2.0", GENRES[g].color)
-    dirtyShop(p, "create")
+    if (key % 2 === 0) { const h = GAMES[hotGame(now) - 1], q = GAMES[saleGame(now) - 1]; say(p, "[ゲーム情報] 話題の作品は「" + h.jp + "」(再生数 1.5倍)。「" + q.jp + "」が30%引き", "[Games] Everyone is watching " + h.en + " (views x1.5). " + q.en + " is 30% off", "#6EC6FF") }
+    deskDirty(p)
   }
 }
 
@@ -1562,6 +2097,8 @@ function tickTrend(now) {
 /* 事務所データはロビーDBに保存。プレイヤー側にも所属を持たせ、別ロビーでも自動で復元する */
 function loadAgencies() {
   const g = (k) => api.getLobbyDbValue(KEY(k))
+  const z = parse(g("pctext"), null)
+  if (Array.isArray(z) && isFinite(z[0]) && z[1] > 0) W.pcText = [Number(z[0]), Number(z[1])]
   const i = parse(g("agidx"), { a: [], d: [] })
   AG.idx = Array.isArray(i.a) ? i.a : []
   AG.dead = Array.isArray(i.d) ? i.d : []
@@ -1735,7 +2272,7 @@ function answer(p, yes) {
   if (R.kind === "collab") {
     for (const [a, b] of [[p, q], [q, p]]) {
       a.misc.collab = { n: b.name }
-      mark(a, "misc"); dirtyShop(a, "create"); sound(a, "levelup")
+      mark(a, "misc"); deskDirty(a); sound(a, "levelup")
       big(a, "コラボ成立", "COLLAB!", "#FF9BD2", 2500)
       say(a, b.name + " とのコラボ成立。次の動画の再生数・登録者数 +50%", "Collab with " + b.name + "! Your next video gets +50% views and subs", "#FF9BD2")
     }
@@ -1760,7 +2297,7 @@ function collab(p) {
 
 /* ============================ ショップUI ============================ */
 const CATS = [
-  ["create", "動画制作", "Create", 90], ["pc", "PC本体", "My PC", 85], ["videos", "動画一覧", "My videos", 80], ["gear", "機材", "Gear", 70], ["furn", "家具", "Furniture", 60],
+  ["gear", "機材", "Gear", 70], ["furn", "家具", "Furniture", 60],
   ["place", "配置", "Place", 50], ["agency", "事務所", "Agency", 40], ["travel", "移動", "Travel", 30], ["lang", "Language / 言語", "Language / 言語", 20]
 ]
 function dirtyShop(p, ...cats) { for (const c of cats) p.shopDirty.add(c) }
@@ -1795,52 +2332,6 @@ const SHOP = {
     ["jp", btn("comment-dots", "日本語", "表示を日本語にします", "日本語にする", { isSelected: p.lang === "jp", sortPriority: 2 })],
     ["en", btn("globe", "English", "Show everything in English", "Use English", { isSelected: p.lang === "en", sortPriority: 1 })]
   ],
-  create: (p) => {
-    const T = (a, b) => t(p.id, a, b), list = matList(p), opts = list.map((m) => matText(p, m[0], m[1])), G = gear(p)
-    p.matOpt = {}
-    list.forEach((m, i) => { p.matOpt[matKey(opts[i])] = m })
-    const input = list.length ? { userInput: { type: "dropdown", dropdownOptions: opts, shouldResetSelectionOnOptionsChange: true } } : { canBuy: false }
-    const none = list.length ? "" : T("\n素材がありません。街のロケ地で撮影してください", "\nNo footage. Film at a spot in town first")
-    const a = [
-      ["short", btn("mobile-screen-button", T("ショート動画を作る", "Make a Short"), T("回転が速く登録者が伸びやすい。収益は控えめ", "Fast turnaround and more subs, lower income") + none, T("編集する", "Edit"), Object.assign({ sortPriority: 9 }, input))],
-      ["long", btn("film", T("長尺動画を作る", "Make a long video"), T("広告単価が高く、バズると爆発的に伸びる", "Higher ad income, explosive when it goes viral") + none, T("編集する", "Edit"), Object.assign({ sortPriority: 8 }, input))],
-      ["live", btn("video", T("ライブ配信", "Go live"), p.subs >= CFG.liveMinSubs ? T("20秒間の生配信。スパチャが飛んできます", "A 20-second stream with Super Chats") : T("登録者 1万人 で解放", "Unlocks at 10,000 subs"), T("配信開始", "Start"), { sortPriority: 6, canBuy: p.subs >= CFG.liveMinSubs })],
-      ["info", btn("circle-info", T("現在のステータス", "Your stats"), T("再生数 +", "Views +") + cut(G.view * 100, 1) + "%  " + T("登録者 +", "Subs +") + cut(G.sub * 100, 1) + "%  " + T("バズ率 +", "Viral +") + cut(G.viral * 100, 1) + "%\n"
-        + T("収益 +", "Income +") + cut(G.rev * 100, 1) + "%  " + T("編集の成功判定 ", "Edit zone ") + cut(zoneSize(p) * 100, 1) + "%", T("更新", "Refresh"), { sortPriority: 1 })]
-    ]
-    const now = THUMBS[p.misc.th], names = [now].concat(THUMBS.filter((x) => x !== now)).map((x) => T(x[0], x[1]))     /* 今の設定を先頭に出す */
-    a.push(["thumb", btn("image", T("サムネイル: ", "Thumbnail: ") + T(now[0], now[1]), THUMBS.map((x) => T(x[0], x[1]) + ": " + T(x[2], x[3])).join("\n"), T("変更", "Change"), { sortPriority: 7, userInput: { type: "dropdown", dropdownOptions: names, shouldResetSelectionOnOptionsChange: true } })])
-    if (p.misc.flame) a.push(["sorry", btn("exclamation-triangle", T("[謝罪動画を投稿]", "[Post an apology video]"), T("失った登録者 ", "Recover ") + comma(p.misc.flame.lost) + T("人を回復し、話題性ボーナスも獲得", " lost subs and gain a buzz bonus"), T("投稿する", "Post"), { sortPriority: 10, redDot: true })])
-    return a
-  },
-  pc: (p) => {
-    const T = (a, b) => t(p.id, a, b), m = p.misc.pc, cap = partCap(p), s = p.misc.spon, off = p.pc.st === "off"
-    const a = [
-      ["power", btn("power-off", off ? T("電源を入れる", "Turn on") : T("シャットダウン", "Shut down"), T("起動時間 ", "Startup ") + partVal(p, "ssd") + T("秒。部屋を20秒空けるとスリープします", "s. Sleeps after you leave the room for 20s"), off ? T("起動", "Start") : T("電源を切る", "Turn off"), { sortPriority: 10 })],
-      ["task", btn("desktop", T("タスクマネージャー", "Task manager"), taskInfo(p), T("更新", "Refresh"), { sortPriority: 9 })],
-      ["mail", btn("comment-dots", T("受信メール", "Inbox"), s ? tp(p, SPONSORS[s.c]) + T(" より: 「", ": post a ") + gName(p, s.g) + T("」の動画で追加報酬 +", " video for a bonus of +") + comma(s.r) + T(" コイン", " coins") : T("新しい企業案件はありません", "No sponsor deals right now"), s ? T("断る", "Decline") : T("更新", "Refresh"), { sortPriority: 8, redDot: !!s })],
-      ["data", btn("ranking-star", T("チャンネル分析", "Channel analytics"), analytics(p), T("チャットに表示", "Show in chat"), { sortPriority: 7 })]
-    ]
-    const eff = { cpu: (v) => T("書き出し時間 ", "Render time ") + Math.round(v * 100) + "%", gpu: (v) => T("画質で再生数と配信視聴者 +", "Views and live viewers +") + Math.round(v * 100) + "%", ram: (v) => T("編集判定 +", "Edit zone +") + cut(v * 100, 1) + "%", ssd: (v) => T("起動 ", "Startup ") + v + T("秒、アップロード時間 ", "s, upload time ") + Math.round((0.4 + v / 10) * 100) + "%" }
-    Object.keys(PARTS).forEach((k, i) => {
-      const d = PARTS[k], lv = m[k], full = lv >= 5, lock = !full && lv >= cap, line = (n) => partSpec(p, k, n) + "  " + eff[k](d.v[n - 1])
-      const o = btn(d.img, T(d.jp, d.en) + " Lv" + lv + (full ? " (MAX)" : ""), T("現在: ", "Now: ") + line(lv) + (full ? "" : "\n" + T("次: ", "Next: ") + line(lv + 1)) + (lock ? "\n" + T("PC本体を Lv", "Needs PC Lv") + lv + T(" にすると取り付け可能", "") : ""), full ? T("上限です", "Max") : lock ? T("取り付け不可", "Locked") : T("交換", "Upgrade"), { sortPriority: 6 - i, canBuy: !full && !lock })
-      if (o.canBuy) { o.cost = PART_PRICE[lv + 1]; o.currency = CUR }
-      a.push([k, o])
-    })
-    return a
-  },
-  videos: (p) => {
-    const T = (a, b) => t(p.id, a, b)
-    const sum = (k) => p.vids.reduce((s, v) => s + v[k], 0)
-    const a = [["total", btn("ranking-star", T("チャンネル全体", "Channel total"), T("動画 ", "Videos ") + comma(p.videos) + T("本  総再生 ", "  Total views ") + comma(p.totalViews) + "\n"
-      + T("直近 ", "Last ") + p.vids.length + T("本: 高評価 ", " videos: likes ") + comma(sum("l")) + T("  低評価 ", "  dislikes ") + comma(sum("d")) + T("  コメント ", "  comments ") + comma(sum("c")), T("チャットに表示", "Show in chat"), { sortPriority: 100000 })]]
-    for (const v of p.vids) {
-      const L = videoLines(p, v)
-      a.push(["v" + v.n, btn(v.f & FLAG.flame ? "exclamation-triangle" : GENRES[v.g].icon, L[0][0], L.slice(1).map((l) => l[0]).join("\n"), T("チャットに表示", "Show in chat"), { sortPriority: Math.min(99999, v.n) })])
-    }
-    return a
-  },
   gear: (p) => shopItems(p, "gear"),
   furn: (p) => shopItems(p, "furn"),
   place: (p) => p.items.map((it, i) => {
@@ -1879,7 +2370,7 @@ const SHOP = {
   travel: (p) => {
     const T = (a, b) => t(p.id, a, b)
     return [["home", btn("house", T("自分の部屋", "My room"), "!home", T("移動", "Go"), { sortPriority: 9 })], ["town", btn("store", T("街の広場", "Town plaza"), "!town", T("移動", "Go"), { sortPriority: 8 })]].concat(
-      PLAY.map((g, i) => ["g" + g, btn(GENRES[g].icon, (i + 1) + ". " + tp(p, GENRES[g].place), gName(p, g) + "\n" + tp(p, GENRES[g].how), T("移動", "Go"), { sortPriority: 7 - i })]))
+      SPOTS.map((g, i) => ["g" + g, btn(GENRES[g].icon, (i + 1) + ". " + tp(p, GENRES[g].place), gName(p, g) + "\n" + tp(p, GENRES[g].how), T("移動", "Go"), { sortPriority: 7 - i })]))
   }
 }
 function shopItems(p, cat) {
@@ -1906,31 +2397,6 @@ function handleBuy(p, cat, key, input) {
   if (cat === "lang") return setLang(p, key)
   if (!p.loaded || !p.lang) return
   if (cat === "gear" || cat === "furn") { if (ITEMS[key]) buyItem(p, key); return }
-  if (cat === "create") {
-    if (key === "short" || key === "long") return withPc(p, () => startEdit(p, key, input))
-    if (key === "live") return withPc(p, () => startLive(p))
-    if (key === "sorry") return withPc(p, () => apologize(p))
-    if (key === "thumb") {
-      const n = THUMBS.findIndex((x) => x[0] === input || x[1] === input)
-      p.misc.th = n >= 0 ? n : p.misc.th
-      mark(p, "misc")
-      say(p, "サムネイル: " + THUMBS[p.misc.th][0], "Thumbnail: " + THUMBS[p.misc.th][1], "#7CFC8A")
-    }
-    return dirtyShop(p, "create")
-  }
-  if (cat === "pc") {
-    if (PARTS[key]) return buyPart(p, key)
-    if (key === "power") return p.pc.st === "off" ? withPc(p, () => call("openShop", p.id, false, "pc")) : pcOff(p)
-    if (key === "mail" && p.misc.spon) return declineSpon(p)
-    if (key === "data") call("sendMessage", p.id, analytics(p), { color: "#6EC6FF" })
-    return dirtyShop(p, "pc")
-  }
-  if (cat === "videos") {
-    if (key === "total") return showVideos(p)
-    const v = p.vids.find((x) => "v" + x.n === key)
-    if (v) for (const l of videoLines(p, v)) call("sendMessage", p.id, l[0], { color: l[1] })
-    return
-  }
   if (cat === "place") {
     const it = p.items[Number(key.slice(1))], s = String(input == null ? "" : input), n = parseInt(s, 10)
     if (!it) return
@@ -1964,9 +2430,9 @@ function hud(p, now) {
   row(T("コイン", "Coins"), fmt(p, p.coins - hidden(p, "coins")), "#FFB347")
   row(T("事務所", "Agency"), r ? r.n + (agencyBonus(p) ? " +15%" : "") : T("なし", "None"))
   row(T("トレンド", "Trend"), gName(p, g) + " x2.0 (" + clock(trendLeft(now)) + ")", GENRES[g].color)
-  const have = PLAY.filter((g) => p.mats[g].some((n) => n))     /* ジャンルが多いので持っている物だけ出す */
+  const tot = (g) => [0, 1, 2, 3].map((j) => p.mats[g][j] + xList(g).reduce((a, _, i) => a + matRow(p, g, i + 1)[j], 0)), have = PLAY.map((g) => [g, tot(g)]).filter((x) => x[1].some((n) => n))     /* 持っている物だけ出す */
   L.push(st(T("素材", "Footage") + ": " + (have.length ? "" : T("なし", "None")) + "\n", "#AAAAAA", 13))
-  for (const g of have) L.push(st("  " + gName(p, g) + " " + p.mats[g].map((n, j) => (n ? RARES[j].n + n : "")).filter(Boolean).join(" ") + "\n", GENRES[g].color, 12))
+  for (const [k, m] of have) L.push(st("  " + gName(p, k) + " " + m.map((n, j) => (n ? RARES[j].n + n : "")).filter(Boolean).join(" ") + "\n", GENRES[k].color, 12))
   const s = p.misc.spon
   row(T("企業案件", "Sponsor"), s ? gName(p, s.g) + " +" + fmt(p, s.r) + " (" + clock(s.exp - now) + ")" : T("なし", "None"), s ? "#7CFC8A" : null)
   row(T("部屋", "Room"), p.room >= 0 ? "No." + (p.room + 1) : T("空き待ち", "Waiting"))
@@ -2003,7 +2469,7 @@ function refreshBoards() {
 }
 function showVideos(p) {
   say(p, "動画 " + p.videos + "本 / 総再生 " + comma(p.totalViews) + "。詳細は !video 番号", p.videos + " videos / " + comma(p.totalViews) + " total views. Use !video <number> for details", "#FFFFFF")
-  for (const v of p.vids.slice(-8).reverse()) call("sendMessage", p.id, "#" + v.n + " " + tp(p, TITLES[v.g][v.ti] || TITLES[v.g][0]) + " | " + t(p.id, "視聴 ", "Views ") + fmt(p, v.v) + " | " + t(p.id, "高評価 ", "Likes ") + fmt(p, v.l) + " | " + t(p.id, "低評価 ", "Dislikes ") + fmt(p, v.d) + " | " + t(p.id, "コメント ", "Comments ") + fmt(p, v.c), { color: GENRES[v.g].color })
+  for (const v of p.vids.slice(-8).reverse()) call("sendMessage", p.id, "#" + v.n + " " + vTitle(p, v) + " | " + t(p.id, "視聴 ", "Views ") + fmt(p, v.v) + " | " + t(p.id, "高評価 ", "Likes ") + fmt(p, v.l) + " | " + t(p.id, "低評価 ", "Dislikes ") + fmt(p, v.d) + " | " + t(p.id, "コメント ", "Comments ") + fmt(p, v.c), { color: GENRES[v.g].color })
 }
 
 /* ============================ 参加・言語・チュートリアル ============================ */
@@ -2011,7 +2477,7 @@ function join(id) {
   if (P[id]) return
   const p = {
     id, db: String(call("getPlayerDbId", id) || id), name: String(call("getEntityName", id) || "Player"), lang: null, loaded: false, tries: 0, nextLoad: 0,
-    room: -1, subs: 0, coins: 0, totalViews: 0, videos: 0, shields: 0, mats: newMats(), items: [], vids: [], misc: {}, ag: null,
+    room: -1, subs: 0, coins: 0, totalViews: 0, videos: 0, shields: 0, mats: newMats(), xm: {}, games: { 1: [0, 0] }, desk: null, holdAt: 0, items: [], vids: [], misc: {}, ag: null,
     dirty: new Set(), dirtyAt: 0, vlogLast: {}, shop: {}, catLang: {}, shopDirty: new Set(), shopOpen: false, cd: {}, run: null, edit: null, live: null, rev: null, qte: null, req: null,
     pc: { st: "off", away: 0 }, job: null, nextSpon: nowMs() + rnd(45, 90) * 1000, lastAct: 0, clickLock: 0, lowerEnd: 0
   }
@@ -2053,15 +2519,20 @@ function setLang(p, l) {
   setupUi(p)
   say(p, "言語を日本語に変更しました", "Language set to English", "#7CFC8A")
 }
-function setupUi(p) {
+function mainButtons(p) {
   const T = (a, b) => t(p.id, a, b)
-  p.hudKey = ""
-  leaderCols(p)
   call("setClientOption", p.id, "customButtons", [
     { id: "home", icon: "house", keycode: "KeyH", description: T("自分の部屋へ", "My room") }, { id: "town", icon: "store", keycode: "KeyJ", description: T("街へ", "Town") },
     { id: "collab", icon: "user-group", keycode: "KeyK", description: T("コラボ申込", "Collab") }, { id: "menu", icon: "shopping-cart", keycode: "KeyL", description: T("メニュー", "Menu") }
   ])
-  dirtyShop(p, "create", "pc", "videos", "gear", "furn", "place", "agency", "travel", "lang")
+}
+function setupUi(p) {
+  closeDesk(p)
+  p.hudKey = ""
+  leaderCols(p)
+  mainButtons(p)
+  call("setClientOption", p.id, "gameCamera", { mode: "default" })     /* PCを操作中にコードが保存し直された時の戻し忘れ対策 */
+  dirtyShop(p, "gear", "furn", "place", "agency", "travel", "lang")
   showAllLabels(p)
 }
 function enter(p) {
@@ -2080,8 +2551,8 @@ function enter(p) {
 function setTut(p, n) { p.misc.tut = n; mark(p, "misc"); laterFor(p, 2500, () => tutHint(p)) }
 function tutHint(p) {
   const n = p.misc.tut
-  if (n === 0) say(p, "[手順1] J で街へ行き、8つのロケ地のどれかで素材を撮影しよう", "[Step 1] Press J for town and film footage at any of the 8 spots", "#7CFC8A")
-  if (n === 1) say(p, "[手順2] H で部屋に戻り、PCを操作して動画を編集・投稿しよう", "[Step 2] Press H to go home, then use your PC to edit and post", "#7CFC8A")
+  if (n === 0) say(p, "[手順1] J で街へ行き、8つのロケ地のどれかで素材を撮影しよう。部屋のPCの「おうち撮影」でも撮れます", "[Step 1] Press J for town and film at any of the 8 spots, or use Home studio on your PC", "#7CFC8A")
+  if (n === 1) say(p, "[手順2] H で部屋に戻り、PCの前に座って「動画編集」で動画を作ろう", "[Step 2] Press H to go home, then sit at your PC and open Video editor", "#7CFC8A")
   if (n === 2) say(p, "[手順3] L のメニューから機材を買い、「配置」で部屋に置いて強化しよう", "[Step 3] Press L, buy gear, then put it in your room with Place", "#7CFC8A")
   if (n === 3) { say(p, "チュートリアル完了。登録者10万人で銀の盾が飾られます", "Tutorial done. Reach 100,000 subs for the Silver Award", "#FFD700"); p.misc.tut = 4; mark(p, "misc") }
 }
@@ -2091,6 +2562,8 @@ function leave(id) {
   if (p.edit) { const e = p.edit; p.edit = null; commitVideo(p, e) }     /* 編集中に抜けても素材を無駄にしない */
   if (p.job) { const e = p.job.e; p.job = null; commitVideo(p, e) }
   if (p.live) endLive(p)
+  if (p.run) cancelRun(p)
+  closeDesk(p)
   p.rev = null
   const r = agOf(p)
   if (r && r.m[p.db]) { r.m[p.db].s = p.subs; AG.dirty.add(r.id) }
@@ -2111,14 +2584,18 @@ function isAdmin(p) {
 /* ============================ 操作の入口 ============================ */
 function interact(p, info) {
   const now = nowMs()
+  if (info.k === "ui") {
+    if (!p.desk || p.desk.r !== info.r) { if (now - p.lastAct > 1500 && rooms[info.r].owner !== p.id) { p.lastAct = now; say(p, "これは他の人のPCです", "This is someone else's PC", "#FFB347") } return }
+    return p.held ? undefined : deskInput(p, info.b, info.i)
+  }
   if (now - p.lastAct < 600 || now < p.clickLock || p.qte) return
   p.lastAct = now
   if (!p.loaded || !p.lang) return
   switch (info.k) {
     case "pc":
       if (rooms[info.r].owner !== p.id) return say(p, "これは他の人のPCです", "This is someone else's PC", "#FFB347")
-      if (p.edit || p.live) return
-      return withPc(p, () => { dirtyShop(p, "create", "pc"); sound(p, "uiClick"); call("openShop", p.id, false, "create") })
+      if (p.edit || p.desk) return
+      return withPc(p, () => openDesk(p))
     case "ch": return startChallenge(p)
     case "chcam": return shootChallenge(p, info.i)
     case "ck": return startCooking(p)
@@ -2137,6 +2614,10 @@ function interact(p, info) {
 function act(id, x, y, z, eid) {
   const p = P[id]
   if (!p) return
+  /* 押しっぱなしの間は同じ操作が何度も届くので、間が空いた時だけ「押した」と数える */
+  const now = nowMs()
+  p.held = now - p.holdAt < 220
+  p.holdAt = now
   if (eid !== null && eid !== undefined && inter[eid]) return interact(p, inter[eid])
   if (typeof x !== "number") return
   for (let r = 0; r < rooms.length; r++) {
@@ -2152,13 +2633,14 @@ function act(id, x, y, z, eid) {
 function help(p) {
   const L = [
     ["!home 自室 / !town 街 / !go 1-8 ロケ地 / !shop メニュー", "!home my room / !town plaza / !go 1-8 film spots / !shop menu"],
+    ["編集・投稿・分析・ゲーム購入・配信は、部屋のPCの前に座って行います", "Edit, post, check analytics, buy games and stream by sitting at the PC in your room"],
     ["!videos 動画一覧 / !video 番号 詳細 / !rank ランキング / !stats 機材効果", "!videos list / !video <n> details / !rank rankings / !stats gear effects"],
     ["!items 所持家具 / !place 番号 [スロット番号|here] 配置 / !store 番号 収納", "!items owned / !place <n> [slot|here] / !store <n>"],
     ["!collab 近くの人とコラボ / !accept 承諾 / !deny 拒否 / !lang jp|en 言語", "!collab with someone near / !accept / !deny / !lang jp|en"],
     ["!agency create 名前 | invite 名前 | join 事務所名 | accept 名前 | kick 名前 | leave | disband | rank", "!agency create <name> | invite <player> | join <agency> | accept <player> | kick <player> | leave | disband | rank"]
   ]
   for (const l of L) say(p, l[0], l[1], "#DDDDDD")
-  if (isAdmin(p)) say(p, "管理者: !buildworld 街の自動建築 / !buildworld stop 中止 / !dev coins|subs 数値 / !dev mats 動作確認用", "Admin: !buildworld / !buildworld stop / !dev coins|subs <n> / !dev mats for testing", "#FFD700")
+  if (isAdmin(p)) say(p, "管理者: !buildworld 街の自動建築 / !buildworld stop 中止 / !dev coins|subs 数値 / !dev mats 動作確認用 / !pctext 高さ 大きさ PC画面の文字調整", "Admin: !buildworld / !buildworld stop / !dev coins|subs <n> / !dev mats for testing / !pctext <up> <size> PC text", "#FFD700")
 }
 function command(p, text) {
   const a = text.slice(1).trim().split(/\s+/), c = (a[0] || "").toLowerCase(), rest = a.slice(1).join(" ")
@@ -2169,7 +2651,7 @@ function command(p, text) {
     case "help": return help(p)
     case "home": return goHome(p)
     case "town": case "hub": return goTown(p)
-    case "go": { const n = parseInt(rest, 10); if (PLAY[n - 1] !== undefined) return goSpot(p, PLAY[n - 1]); return say(p, "!go " + PLAY.map((g, i) => (i + 1) + " " + GENRES[g].place[0]).join(" / "), "!go " + PLAY.map((g, i) => (i + 1) + " " + GENRES[g].place[1]).join(" / "), "#FFB347") }
+    case "go": { const n = parseInt(rest, 10); if (SPOTS[n - 1] !== undefined) return goSpot(p, SPOTS[n - 1]); return say(p, "!go " + SPOTS.map((g, i) => (i + 1) + " " + GENRES[g].place[0]).join(" / "), "!go " + SPOTS.map((g, i) => (i + 1) + " " + GENRES[g].place[1]).join(" / "), "#FFB347") }
     case "shop": case "menu": return call("openShop", p.id, false)
     case "videos": return showVideos(p)
     case "video": {
@@ -2184,7 +2666,7 @@ function command(p, text) {
       say(p, "-- コイン --", "-- Coins --", "#FFB347"); rankLines(p, "coins", "").forEach((l) => call("sendMessage", p.id, l, { color: "#FFFFFF" }))
       say(p, "-- 事務所 --", "-- Agencies --", "#C58BFF"); agRankLines(p, 5).forEach((l) => call("sendMessage", p.id, l, { color: "#FFFFFF" }))
       return
-    case "stats": return call("sendMessage", p.id, SHOP.create(p).find((x) => x[0] === "info")[1].description, { color: "#6EC6FF" })
+    case "stats": return call("sendMessage", p.id, statsText(p), { color: "#6EC6FF" })
     case "items": return p.items.forEach((it, i) => call("sendMessage", p.id, (i + 1) + ". " + itemName(p, it) + "  " + (it.u == null ? t(p.id, "収納中", "stored") : t(p.id, "配置中", "placed")) + "  " + effText(p, it), { color: it.u == null ? "#999999" : "#FFFFFF" }))
     case "place": case "store": {
       const it = p.items[parseInt(a[1], 10) - 1]
@@ -2197,6 +2679,15 @@ function command(p, text) {
     case "accept": return answer(p, true)
     case "deny": return answer(p, false)
     case "agency": return agencyCmd(p, (a[1] || "").toLowerCase(), a.slice(2).join(" "))
+    case "pctext": {
+      if (!isAdmin(p)) return say(p, "このコマンドは管理者専用です", "Admins only", "#FF8888")
+      const a = rest.split(/\s+/).filter(Boolean).map(Number)
+      if (!a.length || a.some((n) => !isFinite(n))) return say(p, "PCの文字の位置と大きさ: !pctext 高さ 大きさ（例: !pctext -0.2 0.8）。今は " + W.pcText.join(" "), "PC text position and size: !pctext <up> <size> (e.g. !pctext -0.2 0.8). Now " + W.pcText.join(" "))
+      W.pcText = [clamp(a[0], -3, 3), clamp(a[1] || W.pcText[1], 0.2, 4)]
+      call("setLobbyDbValue", KEY("pctext"), JSON.stringify(W.pcText))
+      for (const id in P) deskRetext(P[id])
+      return say(p, "PCの文字を 高さ " + W.pcText[0] + "、大きさ " + W.pcText[1] + " にしました", "PC text set to up " + W.pcText[0] + ", size " + W.pcText[1], "#7CFC8A")
+    }
     case "buildworld":
       if (!isAdmin(p)) return say(p, "管理者専用コマンドです", "Admins only", "#FF8888")
       if (rest === "stop") return stopBuild(p)
@@ -2225,7 +2716,7 @@ function dev(p, k, n) {
   else if (k === "subs" && n >= 0) { p.subs = n; mark(p, "subs"); checkAwards(p) }
   else if (k === "mats") { for (const g of PLAY) for (let r = 0; r < 4; r++) p.mats[g][r] = Math.min(CFG.matCap, p.mats[g][r] + 3); mark(p, "mats") }
   else return say(p, "!dev coins 数値 / !dev subs 数値 / !dev mats", "!dev coins <n> / !dev subs <n> / !dev mats", "#FFB347")
-  dirtyShop(p, "create", "gear", "furn")
+  dirtyShop(p, "gear", "furn"); deskDirty(p)
   say(p, "変更しました", "Done", "#7CFC8A")
 }
 
@@ -2446,7 +2937,7 @@ function askBuild(p) {
 }
 function startBuild(p) {
   if (W.build) return
-  for (const id in P) if (P[id].run) cancelRun(P[id], true)
+  for (const id in P) { if (P[id].run) cancelRun(P[id], true); closeDesk(P[id]) }
   for (const e of [...meshSet]) rmMesh(e)
   boards.length = 0; W.food.length = 0; W.pads.length = 0; W.roomSigns.length = 0; jobs.length = 0
   for (const r of rooms) { r.mesh = {}; r.cur = null; r.dirty = true }
@@ -2502,7 +2993,7 @@ function tickBuild(now) {
 function finishBuild(now) {
   const b = W.build, by = P[b.by]
   W.build = null
-  const nr = b.ok.rooms, ns = b.ok.spots, all = PLAY.length, good = nr === 10 && ns === all && !b.skip
+  const nr = b.ok.rooms, ns = b.ok.spots, all = SPOTS.length, good = nr === 10 && ns === all && !b.skip
   if (by) say(by, "建築完了: 部屋 " + nr + "/10、ロケ地 " + ns + "/" + all + "、失敗 " + b.skip + " 件（" + Math.round((now - b.t0) / 1000) + "秒）" + (good ? "" : "。もう一度 !buildworld を実行してください"),
     "Build finished: rooms " + nr + "/10, spots " + ns + "/" + all + ", failed steps " + b.skip + " (" + Math.round((now - b.t0) / 1000) + "s)" + (good ? "" : ". Please run !buildworld again"), good ? "#7CFC8A" : "#FF8888")
   worldReady()
@@ -2550,7 +3041,7 @@ function townMeshes() {
     setLabel(e, (p) => "No." + (r + 1) + " " + (own() ? own().name : t(p.id, "空室", "Vacant")), (p) => (own() ? t(p.id, "登録者 ", "Subs ") + fmt(p, own().subs) : ""), null, "#FFD700")
   }))
   /* ロケ地の看板 */
-  PLAY.forEach((g, i) => add(() => {
+  SPOTS.forEach((g, i) => add(() => {
     const G = GENRES[g], m = mid(CFG.spots[G.k].sign), n = (i + 1) + ". "
     setLabel(box([m[0], m[1] + 1.6, m[2]], 0.5, 1.2, 0.5, [40, 40, 48], [70, 70, 90], G.place[0] + " / " + G.place[1]), T(n + G.place[0] + "（" + G.jp + "）", n + G.place[1] + " (" + G.en + ")"), T(G.how[0], G.how[1]), null, G.color)
   }))
@@ -2655,12 +3146,13 @@ function tickPlayer(p, now, n) {
   if (p.run && n % 4 === 0 && RUN_TICK[p.run.k]) RUN_TICK[p.run.k](p, now)
   if (p.pc.st === "boot" && n % 4 === 0) tickBoot(p, now)
   if (p.job && n % 6 === 0) tickJob(p, now)
+  if (p.desk && n % 5 === 0) tickDesk(p, n)
   if (p.lowerEnd && now > p.lowerEnd) clearLower(p)
   if (n % 20 !== 0) return
   /* ここから下は1秒ごと */
   if (p.live) tickLive(p, now)
   if (p.misc.flame && now > p.misc.flame.until && !p.rev) {
-    p.misc.flame = null; mark(p, "misc"); dirtyShop(p, "create")
+    p.misc.flame = null; mark(p, "misc"); deskDirty(p)
     say(p, "炎上が落ち着きました（失った登録者は戻りません）", "The backlash faded (lost subs did not return)", "#BBBBBB")
   }
   if (p.req && now > p.req.exp) p.req = null
@@ -2707,6 +3199,7 @@ onPlayerPressedButton = guard("button", (id, b) => {
   if (!p || !p.loaded) return
   if (b === "lang_jp" || b === "lang_en") return setLang(p, b.slice(5))
   if (!p.lang) return
+  if (b.startsWith("pc_")) return deskInput(p, b.slice(3))
   if (b === "home") goHome(p)
   else if (b === "town") goTown(p)
   else if (b === "collab") collab(p)
