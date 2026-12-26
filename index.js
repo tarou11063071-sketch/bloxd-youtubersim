@@ -491,13 +491,14 @@ function loadPlayer(p) {
   const xs = parse(g("xmats"), {})
   p.xm = {}
   for (const k in xs) { const [a, b] = k.split(":").map(Number); if (xList(a)[b - 1] && Array.isArray(xs[k])) p.xm[k] = [0, 1, 2, 3].map((j) => clamp(Math.floor(num(xs[k][j], 0)), 0, CFG.matCap)) }
+  p.gd = readGoals(p, g("goals"))
   p.loaded = true
 }
 const SAVE = {
   lang: (p) => p.lang || "", subs: (p) => p.subs, coins: (p) => p.coins, totalViews: (p) => p.totalViews, videos: (p) => p.videos,
   shields: (p) => p.shields, mats: (p) => JSON.stringify(p.mats), games: (p) => JSON.stringify(p.games), xmats: (p) => JSON.stringify(p.xm),
   items: (p) => JSON.stringify(p.items.map((i) => (i.u == null ? [i.t, i.lv] : [i.t, i.lv, i.u, i.v]))),
-  agency: (p) => (p.ag ? JSON.stringify(p.ag) : ""), misc: (p) => JSON.stringify(p.misc)
+  agency: (p) => (p.ag ? JSON.stringify(p.ag) : ""), misc: (p) => JSON.stringify(p.misc), goals: (p) => JSON.stringify(p.gd)
 }
 function mark(p, ...keys) {
   for (const k of keys) p.dirty.add(k)
@@ -749,8 +750,8 @@ function goHome(p) {
   if (p.room < 0 && !assignRoom(p)) { say(p, "部屋が満室です。空きが出たら自動で割り当てます", "All rooms are full. You will get one as soon as it is free", "#FFB347"); return goTown(p) }
   warp(p, homePos(p), CFG.rooms[p.room].face === "S" ? [0, 0, 1] : [0, 0, -1])
 }
-function goTown(p) { if (!W.ready) return; cancelRun(p, true); warp(p, mid(CFG.town.spawn), CFG.town.look) }
-function goSpot(p, g) { if (!W.ready) return; cancelRun(p, true); const s = CFG.spots[GENRES[g].k]; warp(p, mid(s.tp), s.look) }
+function goTown(p) { if (!W.ready) return; cancelRun(p, true); warp(p, mid(CFG.town.spawn), CFG.town.look); setTut(p, 6, 4) }
+function goSpot(p, g) { if (!W.ready) return; cancelRun(p, true); const s = CFG.spots[GENRES[g].k]; warp(p, mid(s.tp), s.look); setTut(p, 6, 4) }
 
 /* ============================ 配置 ============================ */
 const itemName = (p, it) => t(p.id, ITEMS[it.t].jp, ITEMS[it.t].en) + (ITEMS[it.t].lvMax ? " Lv" + it.lv : "")
@@ -779,6 +780,7 @@ function placeItem(p, it, where) {
   renderRoom(p.room)
   sound(p, "wood1")
   say(p, itemName(p, it) + " を配置しました。" + effText(p, it), "Placed " + itemName(p, it) + ". " + effText(p, it), "#7CFC8A")
+  setTut(p, 3, 5)
   dirtyShop(p, "place"); deskDirty(p)
 }
 function storeItem(p, it) {
@@ -822,7 +824,7 @@ function buyItem(p, type) {
     if (p.shopOpen) laterFor(p, 400, () => call("openShop", p.id, false, "place"))
   }
   mark(p, "items")
-  if (p.misc.tut === 2) setTut(p, 3)
+  setTut(p, 2, type === "pc" ? 5 : 3)
   sound(p, "cashRegister")
   dirtyShop(p, "gear", "furn", "place"); deskDirty(p)
 }
@@ -857,6 +859,8 @@ function giveMat(p, g, r, x, n) {
   mark(p, x ? "xmats" : "mats")
 }
 function addMat(p, g, r, x) {
+  const up = mastery(p, g)
+  if (up && r < 3 && Math.random() < up * 0.02) { r++; say(p, "熟練の技でレア度が1つ上がりました", "Your mastery raised the rarity by one", "#C58BFF") }
   const R = RARES[r]
   giveMat(p, g, r, x || 0, 1)
   sound(p, "cameraShutter", 0.9)
@@ -865,7 +869,8 @@ function addMat(p, g, r, x) {
   say(p, "撮影成功: " + GENRES[g].jp + " の素材 [" + R.n + "] を入手", "Shot complete: got " + GENRES[g].en + " footage [" + R.n + "]", R.color)
   if (GENRES[g].home || x) say(p, "PCの「動画編集」で動画にできます", "Turn it into a video with Video editor on your PC", "#DDDDDD")
   if (r === 3) sayAll(p.name + " が SSR 素材を撮影しました", p.name + " shot SSR footage", "#FFD700")
-  if (p.misc.tut === 0) setTut(p, 1)
+  countFilm(p, g, r, x || 0)
+  setTut(p, 0, 1)
   deskDirty(p)
 }
 const busy = (p) => !!(p.edit || p.live || p.qte)
@@ -1454,6 +1459,7 @@ function openDesk(p) {
   if (p.run) cancelRun(p, true)
   endReveal(p)
   closeShop(p)
+  talk(p, null)
   const R = rooms[r], h = clamp(free - 1.9, 0.9, 2.2), w = h * UI_W / UI_H, y = 2.55, cx = -0.3, ui = []
   /* メッシュの残りが足りない時は、座っている間だけ家具と小さな部品をしまう。まず自分の部屋、次に今PCを使っている人の部屋 */
   for (const q of [r].concat(Object.keys(P).filter((id) => P[id].desk).map((id) => P[id].desk.r))) if (meshSet.size + UI_MESH > CFG.mesh.max && !rooms[q].tight) { rooms[q].tight = true; renderRoom(q); pcSync(q) }
@@ -1492,6 +1498,7 @@ function openDesk(p) {
   D.seat = [seat[0], seat[2]]
   call("setCameraDirection", p.id, [0, 0, flip])
   call("setClientOption", p.id, "gameCamera", { mode: "fixed", position: at(cx, y, cam), lookDirection: [0, 0, flip], fov: 62, playerFacing: "cursor", blendInMs: 200 })
+  call("setClientOption", p.id, "blockReach", h + 1.1)     /* 画面の奥の壁に、狙ったブロックの白い枠が出ないようにする。壁は h + 1.16 より先 */
   const T = (a, b) => t(p.id, a, b)
   call("setClientOption", p.id, "customButtons", [
     { id: "pc_up", icon: "caret-up", keycode: "KeyI", description: T("上へ", "Up") }, { id: "pc_down", icon: "caret-down", keycode: "KeyK", description: T("下へ", "Down") }, { id: "pc_ok", icon: "check", keycode: "KeyL", description: T("決定", "Select") },
@@ -1510,28 +1517,29 @@ function closeDesk(p) {
   const R = rooms[D.r]
   hideFurniture(p, D.r, false)
   if (R.tight) { R.tight = false; R.dirty = true }
-  call("setClientOption", p.id, "gameCamera", { mode: "default", blendInMs: 300 })
+  call("setClientOptions", p.id, { gameCamera: { mode: "default", blendInMs: 300 }, blockReach: REACH })
   mainButtons(p)
   if (R.owner === p.id) pcSync(D.r)
 }
+const REACH = 6        /* ブロックに手が届く距離。本体の初期値 */
 const UI_MESH = 28     /* 1画面で使うメッシュ数 */
-const UI_COLOR = { idle: [56, 72, 110], sel: [26, 112, 232], off: [62, 66, 78], hot: [16, 126, 82], nav: [70, 84, 116], close: [196, 44, 52], bar: [14, 18, 30] }
+const UI_COLOR = { idle: [56, 72, 110], sel: [26, 112, 232], off: [62, 66, 78], hot: [16, 126, 82], nav: [70, 84, 116], close: [196, 44, 52], bar: [14, 18, 30], lit: [226, 150, 0] }
 /* 画面の設計上の大きさ(px)。文字は必ず 1px = 1/320 ブロックで描かれるので、画面の高さがちょうど UI_H px に見える奥行き UI_Z に文字を置く。
    文字は手前の物に隠れない設定で出す。こうすると、部屋の広さや画面の大きさが違っても、文字とボタンがずれない */
 const UI_W = 2240, UI_H = 1400, UI_Z = UI_H / 320
 /* アプリ。[アイコン, 色, ウィンドウの地の色] */
-const APPS = { edit: ["scissors", [206, 78, 44], [24, 24, 28]], videos: ["play", [214, 30, 40], [32, 32, 36]], games: ["gamepad", [92, 60, 190], [24, 36, 54]], studio: ["camera-alt", [18, 140, 96], [24, 42, 40]], live: ["video", [150, 60, 220], [26, 24, 34]], mail: ["comment-dots", [28, 116, 214], [30, 40, 58]], system: ["gear", [90, 98, 114], [40, 43, 52]] }
+const APPS = { edit: ["scissors", [206, 78, 44], [24, 24, 28]], videos: ["play", [214, 30, 40], [32, 32, 36]], games: ["gamepad", [92, 60, 190], [24, 36, 54]], studio: ["camera-alt", [18, 140, 96], [24, 42, 40]], live: ["video", [150, 60, 220], [26, 24, 34]], mail: ["comment-dots", [28, 116, 214], [30, 40, 58]], system: ["gear", [90, 98, 114], [40, 43, 52]], goals: ["trophy", [176, 40, 108], [40, 28, 38]] }
 /* 画面の並べ方。本物のアプリに合わせて、店や配信はカードを並べ、メール・設定・動画の分析は左に一覧、右に中身を出す。書いていない画面は左に中身、右に一覧 */
-const PAGE_LAYOUT = { home: "home", games: "grid", studio: "grid", live: "grid", mail: "side", system: "side", video: "side" }
+const PAGE_LAYOUT = { home: "home", games: "grid", studio: "grid", live: "grid", mail: "side", system: "side", video: "side", goals: "side", missions: "side", feats: "side", album: "side", mastery: "side", hall: "side" }
 /* 説明の文章の [左端, 上端, 1行の全角の文字数, 文字の大きさの上限, 高さ] */
 const UI_BODY = { home: [0.17, 0.44, 15, 40, 1130], grid: [0.17, 0.36, 15, 40, 1040], side: [-0.1, 0.36, 26, 46, 1040], win: [-0.465, 0.36, 21, 46, 1040] }
 /* ゲームのパッケージ。[アイコン, 色] を GAMES と同じ順に */
 const COVERS = [["person-running", [30, 128, 70]], ["paw", [140, 104, 34]], ["skull", [96, 24, 48]], ["cubes", [184, 92, 30]], ["tachometer-alt-fast", [168, 34, 44]], ["crown", [122, 84, 26]], ["crosshairs", [78, 88, 70]], ["eye", [16, 84, 136]], ["planet-ringed", [70, 46, 150]], ["fire", [176, 60, 18]]]
-const PAGE_APP = { style: "edit", channel: "videos", video: "videos", game: "games", shoot: "studio" }
+const PAGE_APP = { style: "edit", channel: "videos", video: "videos", game: "games", shoot: "studio", missions: "goals", feats: "goals", album: "goals", mastery: "goals", hall: "goals" }
 /* 要素の位置と大きさ [横, 縦, 幅, 高さ]。横は幅 1、縦は高さ 1 とした画面の中心からの割合。null は出さない */
 function uiRect(k, i, mode) {
   const cell = (n, w, h, y) => [-0.4 + 0.155 * (n % 4), y[n < 4 ? 0 : 1], w, h]
-  if (mode === "home") return k === "row" ? cell(i, 0.125, 0.2, [0.29, -0.09]) : k === "back" ? [-0.425, -0.455, 0.13, 0.076] : null
+  if (mode === "home") return k === "row" ? cell(i, 0.125, 0.2, [0.29, -0.09]) : k === "next" ? cell(7, 0.125, 0.2, [0.29, -0.09]) : k === "back" ? [-0.425, -0.455, 0.13, 0.076] : null
   if (k === "back") return [-0.43, 0.44, 0.1, 0.072]
   if (k === "close") return [0.46, 0.44, 0.044, 0.072]
   const n = k === "next" ? 7 : i
@@ -1548,10 +1556,19 @@ function uiWrap(x, max) {
   let a = ""
   for (const c of x) {
     if (c === " " && a === "" && out.length) continue     /* 折り返した行の頭に空白を残さない */
-    if ((uiLen(a + c) > max || a.length > 30) && (a.length > 31 || !/[、。」）,.)]/.test(c))) { const k = a.lastIndexOf(" "), en = /[A-Za-z0-9]/.test(c) && k > a.length / 3; out.push(en ? a.slice(0, k) : a); a = en ? a.slice(k + 1) : "" }
+    if ((uiLen(a + c) > max || a.length > 30) && (a.length > 31 || !/[、。」）,.)]/.test(c))) { const k = a.lastIndexOf(" "), en = /[A-Za-z0-9]/.test(c) && k > a.length / 3; out.push(en ? a.slice(0, k) : a); a = en ? a.slice(k + 1) : ""; if (c === " " && a === "") continue }
     a += c
   }
   return out.concat(a)
+}
+/* 文字の板の右端と下端に、前に描いた別の文字の切れ端が細い点線で残ることがある。
+   板の大きさを、使い回しの境目と重なる 64・128・256・512・1024 px（それより大きい時は 64 の倍数）にそろえて防ぐ。最後に足す空白だけの行で大きさを合わせる */
+function uiPad(wide, high) {
+  const up = (n) => (n <= 1024 ? Math.pow(2, Math.ceil(Math.log2(n))) : Math.ceil(n / 64) * 64), W1 = up(wide + 12), inner = W1 - 90.5, need = up(high + 30 + Math.max(8, inner / 18)) - high
+  let c = 1
+  while (need / c - 30 > inner / 1.2) c++     /* 細くて高い板では、空白の行を何行かに分ける */
+  const n = need / c - 30, k = Math.max(0, Math.floor(inner / (0.6 * n)) - 1), sp = (m, x) => st(" ".repeat(m), "#FFFFFF", +x.toFixed(3)), line = (k ? [sp(k, n)] : []).concat(sp(2, (inner - k * 0.6 * n) / 1.2))
+  return { wide: W1 - 0.5, lines: Array(c).fill(line) }
 }
 /* 画面に文字を出す。left / top は画面の中心から見た位置(px)で、文字の左端と、文字の板の上端（1行目はその 22px 下）。lines は [部品の配列, ...] で、null なら消す。
    文字の板は「対象の右 0.6 ブロック、上端が対象の 2.1 ブロック上」に、見る人から見て真横に出る。その分を逆算して対象を置く */
@@ -1559,7 +1576,8 @@ function uiPut(p, q, lines, left, top, bg) {
   const D = p.desk, key = lines ? JSON.stringify([lines, left, top]) : "", size = (a) => parseFloat(a.style.fontSize)
   if (key === q.key) return true
   if (!lines) { if (did("setOtherEntitySetting", p.id, q.e, "multilineTextBox", null)) q.key = key; return }
-  const wide = Math.max(...lines.map((l) => l.reduce((n, a) => n + size(a) * (a.icon ? 1 : uiLen(a.str)), 0))) + 90, high = lines.reduce((n, l) => n + Math.max(...l.map(size)) + 30, 22)
+  let wide = Math.max(...lines.map((l) => l.reduce((n, a) => n + size(a) * (a.icon ? 1 : uiLen(a.str)), 0))) + 90
+  if (!bg) { const F = uiPad(wide, lines.reduce((n, l) => n + Math.max(...l.map(size)) + 30, 22)); lines = lines.concat(F.lines); wide = F.wide }     /* 背景のある板は大きさが見えるので、そのまま */
   const x = (left - 15 + wide / 2) / 320, far = Math.hypot(x, UI_Z), k = 0.6 + wide / 640, a = Math.atan2(x, UI_Z) - Math.asin(Math.min(0.95, k / far)), d = Math.sqrt(Math.max(0.1, far * far - k * k))
   const content = lines.flatMap((l, i) => (i < lines.length - 1 ? l.concat(st("\n", "#FFFFFF", 10)) : l))
   if (moveMesh(q.e, D.at(d * Math.sin(a), D.y + top / 320 - 2.1 + W.pcText[0], D.cam + d * Math.cos(a)), 0.001)
@@ -1572,8 +1590,8 @@ function deskShow(p) {
   D.dirty = false
   const busyNow = !!(p.edit || p.live || (p.run && p.run.k === "home")), g = busyNow ? PAGES.work(p, T) : PAGES[D.page](p, T, D.arg), home = !busyNow && D.page === "home", J = p.job
   D.items = g.items || []
-  const n = D.items.length, pages = Math.max(1, Math.ceil(n / 7))
-  D.sel = clamp(D.sel, 0, Math.max(0, n - 1)); D.off = clamp(D.off, 0, (pages - 1) * 7)
+  const n = D.items.length, per = D.per = home ? 8 : 7, pages = Math.max(1, Math.ceil(n / per))     /* ホームは「次のページ」のボタンも8個目のアイコンとして使う */
+  D.sel = clamp(D.sel, 0, Math.max(0, n - 1)); D.off = clamp(D.off, 0, (pages - 1) * per)
   D.more = pages > 1
   const z = (n) => Math.max(8, Math.round(n * W.pcText[1])), icon = (i, c, n) => ({ icon: i, style: { color: c, fontSize: z(n) + "px" } }), txt = (x, c, n) => st(x, c, z(n), "700"), WHITE = "#FFFFFF"
   /* ホームとウィンドウの切り替え。同じボタンを並べ直す */
@@ -1591,10 +1609,11 @@ function deskShow(p) {
     if (ok) D.mode = mode
   }
   const app = APPS[PAGE_APP[D.page] || D.page] || APPS.system
+  const goal = tutOn(p) ? tutGoal(p) : null, lit = goal && goal.hl && Math.floor(nowMs() / 1000) % 2 === 0 ? goal.hl : null     /* チュートリアルで押すボタンは1秒ごとに点滅する */
   for (const x of D.ui) {
-    const q = x.k === "row" ? D.items[D.off + x.i] : null, on = q && D.off + x.i === D.sel, R = x.rect
+    const slot = x.k === "row" ? x.i : home && x.k === "next" ? 7 : -1, q = slot >= 0 ? D.items[D.off + slot] : null, on = q && D.off + x.i === D.sel, R = x.rect
     let c = UI_COLOR.nav, show = !!R, a = "", b = "", i = null
-    if (x.k === "row") {
+    if (slot >= 0) {
       show = !!q
       if (q) {
         a = q.t; b = q.s || ""; i = q.i || null
@@ -1604,6 +1623,7 @@ function deskShow(p) {
     } else if (x.k === "back") { const up = D.stack.length && !busyNow; a = up ? T("戻る", "Back") : T("席を立つ", "Leave"); i = up ? "arrow-left" : "door-open" }
     else if (x.k === "next") { show = show && D.more; a = show ? T("次のページ ", "Next page ") + (D.off / 7 + 1) + "/" + pages : ""; i = "arrow-right" }
     else { show = show && !busyNow; c = UI_COLOR.close; i = show ? "xmark" : null }
+    if (lit && (typeof lit === "string" ? lit === x.k : q && !q.off && lit(q))) c = UI_COLOR.lit
     const key = show + c.join()
     if (key !== x.key && did("updateMeshEntity", x.e, "Box", Object.assign({}, x.o, { emissiveColor: c })) && did("setOtherEntitySettings", p.id, x.e, { canSee: show, interactable: show })) x.key = key
     if (!show) { uiPut(p, x.txt, null); continue }
@@ -1673,6 +1693,7 @@ function deskPick(p, i) {
 function deskInput(p, b, i) {
   const D = p.desk
   if (!D || p.qte || nowMs() < p.clickLock) return
+  if (b === "next" && D.per === 8) { b = "row"; i = 7 }
   /* 画面の表示は最大1秒古いので、押した瞬間に最新へ直す。並びが変わって別の物を指していたら実行しない */
   const at = b === "row" ? D.off + i : D.sel, was = D.items[at] && D.items[at].t
   deskShow(p)
@@ -1684,7 +1705,7 @@ function deskInput(p, b, i) {
   else if (b === "back") { if (p.edit || (p.run && p.run.k === "home")) return; sound(p, "uiClick", 0.5, 0.8); deskBack(p) }
   else if (b === "close") { if (busy(p)) return; sound(p, "uiClick", 0.5, 0.8); deskHome(p) }
   else if (b === "next") { sound(p, "uiClick", 0.5); if (D.more) { D.off = D.off + 7 < n ? D.off + 7 : 0; D.sel = D.off } else deskHome(p) }
-  else if ((b === "up" || b === "down") && n) { D.sel = (D.sel + (b === "up" ? n - 1 : 1)) % n; D.off = Math.floor(D.sel / 7) * 7 }
+  else if ((b === "up" || b === "down") && n) { D.sel = (D.sel + (b === "up" ? n - 1 : 1)) % n; D.off = Math.floor(D.sel / D.per) * D.per }
   if (p.desk) deskShow(p)
 }
 /* 席を離れた・PCを動かした・PCを強化した時の後始末と、1秒ごとの表示更新 */
@@ -1714,7 +1735,8 @@ const PAGES = {
         { t: T("おうち撮影", "Home studio"), go: ["studio"] },
         { t: T("ライブ配信", "Live stream"), go: ["live"], off: p.subs >= CFG.liveMinSubs ? null : ["登録者 1万人 で解放されます", "Unlocks at 10,000 subscribers"] },
         { t: T("受信メール", "Mail"), b: F ? T("重要", "Urgent") : p.misc.spon ? T("新着", "New") : "", go: ["mail"] },
-        { t: T("PCの管理", "System"), go: ["system"] }
+        { t: T("PCの管理", "System"), go: ["system"] },
+        { t: T("やりこみ", "Goals"), b: p.gd.bank ? T("報酬", "Gift") : "", go: ["goals"] }
       ]
     }
   },
@@ -1814,6 +1836,56 @@ const PAGES = {
         .concat(Object.keys(PARTS).map((k) => { const lv = m[k], full = lv >= 5, lock = !full && lv >= cap; return { i: "gear", t: tp(p, [PARTS[k].jp, PARTS[k].en]) + (full ? T(" 最大", " MAX") : " Lv" + (lv + 1)), s: full ? "" : lock ? T("PC本体 Lv", "Needs PC Lv") + lv + T(" が必要", "") : comma(PART_PRICE[lv + 1]) + T(" コイン  ", " coins  ") + eff[k](PARTS[k].v[lv]), off: full ? ["このパーツは最大です", "This part is at max level"] : lock ? ["PC本体のLvを上げると取り付けられます", "Upgrade the PC itself first"] : poor(PART_PRICE[lv + 1]), run: () => buyPart(p, k) } }),
           [{ i: "power-off", t: T("シャットダウン", "Shut down"), run: () => pcOff(p) }])
     }
+  },
+  goals: (p, T) => {
+    const G = p.gd, now = nowMs(); rollGoals(p, now)
+    if (p.misc.tut === 5 && !G.bank && !p.tutWait) { p.tutWait = true; laterFor(p, 3000, () => { p.tutWait = false; setTut(p, 5, 6) }) }     /* 受け取る物が無ければ、見ただけで先へ進む */
+    const left = (a) => a.filter((x) => x < 0).length, next = RANKS.find((r) => r[0] > featCount(p)), no = starBlock(p)
+    return {
+      title: T("やりこみ", "Goals"),
+      body: [[T("称号: ", "Rank: ") + rankName(p), "#FFD700"], next ? T("次の称号まで 実績 ", "Next rank in ") + (next[0] - featCount(p)) + T("個", " achievements") : T("最高の称号です", "This is the top rank"), T("連続プレイ ", "Days in a row ") + G.streak + T("日", ""), "",
+        [T("[今ついている効果]", "[Your bonuses]"), "#8FD0FF"], T("実績 ", "Achievements ") + featCount(p) + T("個: 再生数 +", ": views +") + cut(featCount(p) * 0.5, 1) + "%", T("殿堂入り ", "Hall of Fame ") + G.star + T("回: 再生数 +", ": views +") + G.star * 25 + "%", T("熟練度と図鑑は、ジャンルごとに効きます", "Mastery and collection work per genre")],
+      items: [{ i: "gift", t: T("報酬を受け取る", "Collect rewards"), s: G.bank ? "+" + comma(G.bank) + T(" コイン", " coins") : T("今はありません", "Nothing yet"), hot: G.bank > 0, off: G.bank ? null : ["受け取れる報酬はありません", "There is nothing to collect"], run: () => claimGoals(p) },
+        { i: "calendar", t: T("ミッション", "Missions"), s: T("今日 ", "Today ") + left(G.dp) + "/3  " + T("今週 ", "Week ") + left(G.wp) + "/2", go: ["missions"] },
+        { i: "trophy", t: T("実績", "Achievements"), s: featCount(p) + "/" + FEATS.reduce((n, f) => n + f.t.length, 0), go: ["feats"] },
+        { i: "layer-group", t: T("素材の図鑑", "Collection"), s: colCount(p) + "/48", go: ["album"] },
+        { i: "gauge-high", t: T("ジャンル熟練度", "Genre mastery"), s: T("合計 Lv", "Total Lv") + PLAY.reduce((n, g) => n + mastery(p, g), 0), go: ["mastery"] },
+        { i: "crown", t: T("殿堂入り", "Hall of Fame"), s: no ? G.star + "/" + STAR_MAX : T("挑戦できます", "Ready"), hot: !no, go: ["hall"] }]
+    }
+  },
+  missions: (p, T) => {
+    const G = p.gd, now = nowMs(); rollGoals(p, now)
+    const day = dailyOf(G.day), week = weeklyOf(G.week), H = (ms) => { const m = Math.max(0, Math.floor(ms / 60000)); return m >= 1440 ? Math.floor(m / 1440) + T("日", "d ") + Math.floor(m % 1440 / 60) + T("時間", "h") : Math.floor(m / 60) + T("時間", "h ") + (m % 60) + T("分", "m") }
+    const row = (m, x, k, w) => ({ i: x < 0 ? "check" : w ? "calendar" : "flag", t: tp(p, [m.jp, m.en]), s: x < 0 ? T("達成", "Done") : x + "/" + m.n + "  +" + comma(goalCoins(p, k)), hot: x < 0, run: () => {} }), end = (d) => d * 86400000 - 9 * 3600000 - now
+    return {
+      title: T("ミッション", "Missions"),
+      body: [[T("[デイリー]", "[Daily]"), "#FFD700"], T("上の3つ。全部達成でボーナス", "The top 3. Bonus for clearing all"), T("更新まで ", "Resets in ") + H(end(G.day + 1)), "", [T("[ウィークリー]", "[Weekly]"), "#6EC6FF"], T("下の2つ。報酬は5倍", "The last 2. Rewards are 5 times bigger"), T("更新まで ", "Resets in ") + H(end((G.week + 1) * 7 - 3)), "", T("達成すると自動で報酬がたまります", "Rewards are saved up for you automatically")],
+      items: day.map((m, i) => row(m, G.dp[i], 1)).concat(week.map((m, i) => row(m, G.wp[i], 5, true)))
+    }
+  },
+  feats: (p, T) => ({
+    title: T("実績", "Achievements"),
+    body: [T("達成 ", "Unlocked ") + featCount(p) + "/" + FEATS.reduce((n, f) => n + f.t.length, 0), [T("称号: ", "Rank: ") + rankName(p), "#FFD700"], T("1個ごとに再生数 +0.5% とコイン", "Each one gives +0.5% views and coins"), ""].concat(RANKS.map((r) => [r[0] + T("個  ", "  ") + T(r[1], r[2]), featCount(p) >= r[0] ? "#7CFC8A" : "#8A93A8"])),
+    items: FEATS.map((f, i) => { const k = p.gd.tier[i], end = k >= f.t.length; return { i: f.i, t: tp(p, [f.jp, f.en]) + "  " + k + "/" + f.t.length, s: end ? T("すべて達成", "All done") : fmt(p, f.v(p)) + " / " + fmt(p, f.t[k]) + "  +" + comma(FEAT_COINS[k]), hot: end, run: () => {} } })
+  }),
+  album: (p, T) => ({
+    title: T("素材の図鑑", "Collection"),
+    body: [T("集めたマス ", "Cells ") + colCount(p) + "/48", T("4つのレア度をそろえると、そのジャンルの再生数 +5% と報酬", "Collect all 4 rarities of a genre for +5% views and a reward"), ""].concat(PLAY.map((g) => [RARES.map((r, i) => (p.gd.col[g] & (1 << i) ? r.n : "--")).join(" ") + "  " + gName(p, g), p.gd.col[g] === 15 ? "#FFD700" : p.gd.col[g] ? "#EEF3FF" : "#8A93A8"])),
+    items: PLAY.map((g) => ({ i: GENRES[g].icon, t: gName(p, g), s: p.gd.col[g] === 15 ? T("コンプリート", "Complete") : RARES.filter((_, i) => !(p.gd.col[g] & (1 << i))).map((r) => r.n).join(" ") + T(" が未登録", " missing"), hot: p.gd.col[g] === 15, run: () => {} }))
+  }),
+  mastery: (p, T) => ({
+    title: T("ジャンル熟練度", "Genre mastery"),
+    body: [T("投稿すると、そのジャンルの経験値がたまります（編集の成功が多いほど多い）", "Posting earns XP for that genre. More edit hits give more"), "", T("1Lvごとに 再生数 +3%", "Each Lv: views +3%"), T("撮影でレア度が1つ上がる確率 +2%", "and +2% chance of rarer footage"), T("最大 Lv10", "Max Lv10")],
+    items: PLAY.map((g) => { const lv = mastery(p, g), xp = p.gd.xp[g]; return { i: GENRES[g].icon, t: gName(p, g) + "  Lv" + lv, s: lv >= 10 ? T("最大", "MAX") : T("次まで ", "Next in ") + (4 * (lv + 1) * (lv + 1) - xp) + "  +" + lv * 3 + "%", hot: lv >= 10, run: () => {} } })
+  }),
+  hall: (p, T, sure) => {
+    const no = starBlock(p), n = p.gd.star
+    return {
+      title: T("殿堂入り", "Hall of Fame"),
+      body: [[T("今 ", "Now ") + n + "/" + STAR_MAX + T("回  再生数 +", "  views +") + n * 25 + "%", "#FFD700"], T("登録者100万人で、チャンネルを殿堂入りさせて最初から挑戦できます。1回ごとに再生数がずっと +25%", "At 1,000,000 subs you can retire this channel and start fresh. Each time gives +25% views forever"), "",
+        [T("[最初に戻る物]", "[What resets]"), "#FF8888"], T("登録者、コイン、機材と家具、PCとパーツのLv", "Subs, coins, gear, furniture, PC and part levels"), [T("[残る物]", "[What you keep]"), "#7CFC8A"], T("盾、ゲーム、素材、動画、総再生数、実績、図鑑、熟練度", "Awards, games, footage, videos, total views, achievements, collection, mastery")],
+      items: [sure ? { i: "crown", t: T("本当に殿堂入りする", "Yes, start fresh"), s: T("元には戻せません", "This cannot be undone"), hot: true, off: no, run: () => enterHall(p) } : { i: "crown", t: T("殿堂入りする", "Enter the Hall"), s: no ? tp(p, no) : T("次の画面で確認します", "You will be asked again"), hot: !no, off: no, go: ["hall", 1] }]
+    }
   }
 }
 function buyGame(p, x) {
@@ -1824,6 +1896,185 @@ function buyGame(p, x) {
   mark(p, "games")
   sound(p, "cashRegister")
   say(p, "「" + G.jp + "」を購入しました。「実況プレイを撮影」で始められます", "Bought " + G.en + ". Choose Record a playthrough to start", "#7CFC8A")
+}
+
+/* ============================ やりこみ（ミッション・実績・図鑑・熟練度・殿堂入り） ============================ */
+/* p.gd に入れて DB の goals に保存する。
+   n = 累計の回数 / col = ジャンルごとに撮ったレア度(ビット) / xp = ジャンルごとの経験値 / tier = 実績の達成段階 / best = 登録者の最高 / star = 殿堂入りの回数
+   bank = 未受取の報酬 / day, dp = 今日とその進み / week, wp = 今週とその進み / streak = 連続で遊んだ日数。進みが目標に届いた分は -1 にする */
+const DAILY = [
+  { e: "film", n: 5, jp: "素材を5個撮影する", en: "Film 5 clips" }, { e: "town", n: 3, jp: "街のロケ地で3個撮影する", en: "Film 3 clips in town" }, { e: "home", n: 3, jp: "おうちで3個撮影する", en: "Film 3 clips at home" },
+  { e: "post", n: 3, jp: "動画を3本投稿する", en: "Post 3 videos" }, { e: "short", n: 2, jp: "ショート動画を2本投稿する", en: "Post 2 Shorts" }, { e: "long", n: 2, jp: "長尺動画を2本投稿する", en: "Post 2 long videos" },
+  { e: "hit", n: 6, jp: "編集を合計6回成功させる", en: "Hit the edit zone 6 times" }, { e: "best", n: 1, jp: "クオリティSの動画を投稿する", en: "Post a quality S video" }, { e: "trend", n: 1, jp: "トレンドの動画を投稿する", en: "Post a trending video" }, { e: "rare", n: 2, jp: "SR以上の素材を2個撮影する", en: "Film 2 clips of SR or better" }
+]
+const WEEKLY = [
+  { e: "post", n: 20, jp: "動画を20本投稿する", en: "Post 20 videos" }, { e: "film", n: 30, jp: "素材を30個撮影する", en: "Film 30 clips" }, { e: "best", n: 8, jp: "クオリティSを8本投稿する", en: "Post 8 quality S videos" },
+  { e: "trend", n: 6, jp: "トレンドの動画を6本投稿する", en: "Post 6 trending videos" }, { e: "rare", n: 12, jp: "SR以上の素材を12個撮影する", en: "Film 12 clips of SR or better" }, { e: "viral", n: 3, jp: "動画を3本バズらせる", en: "Go viral 3 times" }
+]
+/* 実績。t = 段階ごとの目標 */
+const FEATS = [
+  { i: "film", jp: "投稿した動画", en: "Videos posted", t: [1, 10, 50, 200, 1000], v: (p) => p.videos },
+  { i: "user-group", jp: "登録者の最高記録", en: "Best subscriber count", t: [1000, 10000, 100000, 1000000, 10000000], v: (p) => Math.max(p.gd.best, p.subs) },
+  { i: "play", jp: "総再生数", en: "Total views", t: [10000, 1000000, 100000000, 1000000000], v: (p) => p.totalViews },
+  { i: "camera-alt", jp: "撮影した素材", en: "Clips filmed", t: [10, 50, 200, 1000], v: (p) => p.gd.n.film || 0 },
+  { i: "gem", jp: "SSR素材の撮影", en: "SSR clips filmed", t: [1, 10, 50, 200], v: (p) => p.gd.n.ssr || 0 },
+  { i: "scissors", jp: "クオリティSの動画", en: "Quality S videos", t: [1, 10, 50, 200], v: (p) => p.gd.n.best || 0 },
+  { i: "fire", jp: "バズった動画", en: "Viral videos", t: [1, 5, 20, 100], v: (p) => p.gd.n.viral || 0 },
+  { i: "flag", jp: "トレンドに乗った動画", en: "Trending videos", t: [3, 20, 100], v: (p) => p.gd.n.trend || 0 },
+  { i: "video", jp: "ライブ配信", en: "Live streams", t: [1, 10, 50], v: (p) => p.gd.n.live || 0 },
+  { i: "coins", jp: "もらったスパチャ", en: "Super Chats received", t: [10, 100, 1000], v: (p) => p.gd.n.chat || 0 },
+  { i: "comment-dots", jp: "企業案件の達成", en: "Sponsor deals done", t: [1, 10, 50], v: (p) => p.gd.n.spon || 0 },
+  { i: "user-group", jp: "コラボ動画", en: "Collab videos", t: [1, 10, 50], v: (p) => p.gd.n.collab || 0 },
+  { i: "gamepad", jp: "持っているゲーム", en: "Games owned", t: [3, 6, 10], v: (p) => Object.keys(p.games).length },
+  { i: "layer-group", jp: "図鑑のマス", en: "Collection cells", t: [10, 25, 48], v: (p) => colCount(p) },
+  { i: "gauge-high", jp: "熟練度の合計Lv", en: "Total mastery level", t: [5, 30, 120], v: (p) => PLAY.reduce((n, g) => n + mastery(p, g), 0) },
+  { i: "check", jp: "達成したミッション", en: "Missions done", t: [5, 30, 150], v: (p) => p.gd.n.mission || 0 },
+  { i: "crown", jp: "殿堂入り", en: "Hall of Fame entries", t: [1, 3, 10], v: (p) => p.gd.star }
+]
+const FEAT_COINS = [200, 1500, 10000, 60000, 300000]
+/* 称号。実績の段階を合計いくつ達成したかで決まる */
+const RANKS = [[0, "新人", "Newcomer"], [3, "駆け出し", "Rookie"], [8, "注目の新星", "Rising star"], [15, "人気者", "Popular"], [24, "実力派", "Pro"], [34, "カリスマ", "Icon"], [45, "伝説", "Legend"], [58, "神", "Mythic"]]
+const STAR_SUBS = 1000000, STAR_MAX = 10
+const newGoals = () => ({ n: {}, col: GENRES.map(() => 0), xp: GENRES.map(() => 0), tier: FEATS.map(() => 0), best: 0, star: 0, bank: 0, day: 0, dp: [0, 0, 0], week: 0, wp: [0, 0], streak: 0 })
+/* 保存データを読む。まだ無い人は、これまでの動画と素材から引き継ぐ */
+function readGoals(p, s) {
+  const G = newGoals(), o = parse(s, null), whole = (v, max) => clamp(Math.floor(num(v, 0)), 0, max || 1e15), row = (k, max) => { if (Array.isArray(o[k])) G[k] = G[k].map((_, i) => whole(o[k][i], max)) }
+  if (o && typeof o === "object") {
+    for (const k in o.n || {}) G.n[k] = whole(o.n[k])
+    row("col", 15); row("xp"); G.tier = G.tier.map((_, i) => whole((o.tier || [])[i], FEATS[i].t.length))
+    for (const k of ["best", "bank", "day", "week", "streak"]) G[k] = whole(o[k])
+    G.star = whole(o.star, STAR_MAX)
+    for (const k of ["dp", "wp"]) if (Array.isArray(o[k])) G[k] = G[k].map((_, i) => Math.max(-1, Math.floor(num(o[k][i], 0))))
+    return G
+  }
+  const add = (k, n) => { G.n[k] = (G.n[k] || 0) + n }
+  for (const v of p.vids) if (v.g !== APOLOGY && GENRES[v.g]) {
+    G.col[v.g] |= 1 << v.r; G.xp[v.g] += 1 + v.q
+    if (v.q === 3) add("best", 1)
+    for (const [k, f] of [["viral", FLAG.viral], ["trend", FLAG.trend], ["spon", FLAG.sponsor], ["collab", FLAG.collab]]) if (v.f & f) add(k, 1)
+  }
+  for (const g of PLAY) for (let r = 0; r < 4; r++) if (p.mats[g][r] || xList(g).some((_, i) => matRow(p, g, i + 1)[r])) G.col[g] |= 1 << r
+  if (p.videos) add("film", p.videos)
+  G.best = p.subs
+  return G
+}
+const colCount = (p) => PLAY.reduce((n, g) => n + [0, 1, 2, 3].filter((r) => p.gd.col[g] & (1 << r)).length, 0)
+/* 熟練度。Lv n に必要な経験値は 4 x n x n。投稿1本で 1 + 編集の成功数 */
+const mastery = (p, g) => Math.min(10, Math.floor(Math.sqrt(p.gd.xp[g] / 4)))
+const featCount = (p) => p.gd.tier.reduce((a, b) => a + b, 0)
+const rankOf = (p) => { const n = featCount(p); return RANKS.filter((r) => r[0] <= n).pop() }
+const rankName = (p) => { const r = rankOf(p); return t(p.id, r[1], r[2]) }
+/* やりこみで付く再生数の倍率 */
+const goalMul = (p, g) => (1 + featCount(p) * 0.005) * (1 + mastery(p, g) * 0.03) * (p.gd.col[g] === 15 ? 1.05 : 1) * (1 + p.gd.star * 0.25)
+/* 日付は日本時間の0時、週は月曜の0時に変わる。内容は日付だけで決まるので全員同じ */
+const dayOf = (ms) => Math.floor((ms + 9 * 3600000) / 86400000), weekOf = (d) => Math.floor((d + 3) / 7)
+function drawGoals(list, n, seed) { const a = list.slice(), out = []; for (let i = 0; i < n; i++) out.push(a.splice(hash(seed * 31 + i * 7 + 11) % a.length, 1)[0]); return out }
+const dailyOf = (day) => drawGoals(DAILY, 3, day), weeklyOf = (week) => drawGoals(WEEKLY, 2, week + 5000)
+const goalCoins = (p, k) => Math.round((100 + 2.2 * Math.pow(Math.max(p.gd.best, p.subs), 0.64)) * k / 10) * 10
+function bank(p, n) { p.gd.bank += n; mark(p, "goals"); deskDirty(p) }
+/* 日付が変わったら進みを戻す。続けて遊んだ日数でボーナス */
+function rollGoals(p, now) {
+  const G = p.gd, d = dayOf(now), w = weekOf(d)
+  if (G.day !== d) {
+    const back = G.day > 0
+    G.streak = G.day === d - 1 ? Math.min(999, G.streak + 1) : 1
+    G.day = d; G.dp = [0, 0, 0]
+    mark(p, "goals")
+    if (back) { const c = goalCoins(p, 0.5 * Math.min(7, G.streak)); bank(p, c); say(p, "[ログインボーナス] " + G.streak + "日連続。報酬 +" + comma(c) + " を PCの「やりこみ」で受け取れます", "[Daily bonus] Day " + G.streak + " in a row. Collect +" + comma(c) + " in Goals on your PC", "#FFD700") }
+  }
+  if (G.week !== w) { G.week = w; G.wp = [0, 0]; mark(p, "goals") }
+}
+/* 出来事を数える。e = 種類、n = 回数 */
+function count(p, e, n) {
+  const G = p.gd, k = n === undefined ? 1 : n
+  if (!k) return
+  rollGoals(p, nowMs())
+  G.n[e] = (G.n[e] || 0) + k
+  const step = (list, row, mul, jp, en) => list.forEach((m, i) => {
+    if (m.e !== e || row[i] < 0) return
+    row[i] += k
+    if (row[i] < m.n) return
+    row[i] = -1; G.n.mission = (G.n.mission || 0) + 1
+    const c = goalCoins(p, mul), all = row.every((x) => x < 0) ? goalCoins(p, mul) : 0
+    bank(p, c + all)
+    say(p, "[" + jp + "ミッション達成] " + m.jp + "。報酬 +" + comma(c) + (all ? "、全達成ボーナス +" + comma(all) : ""), "[" + en + " mission done] " + m.en + ". Reward +" + comma(c) + (all ? ", all clear bonus +" + comma(all) : ""), "#7CFC8A")
+    laterFor(p, 700, () => sound(p, "levelup", 0.5))
+  })
+  step(dailyOf(G.day), G.dp, 1, "デイリー", "Daily"); step(weeklyOf(G.week), G.wp, 5, "ウィークリー", "Weekly")
+  mark(p, "goals")
+}
+/* 撮影した時。図鑑を埋める */
+function countFilm(p, g, r, x) {
+  count(p, "film"); count(p, GENRES[g].home || x ? "home" : "town")
+  if (r >= 2) count(p, "rare")
+  if (r === 3) count(p, "ssr")
+  if (p.gd.col[g] & (1 << r)) return
+  p.gd.col[g] |= 1 << r
+  mark(p, "goals")
+  say(p, "[図鑑] " + GENRES[g].jp + " の " + RARES[r].n + " を登録しました（" + colCount(p) + "/48）", "[Collection] Added " + GENRES[g].en + " " + RARES[r].n + " (" + colCount(p) + "/48)", "#9FE0FF")
+  if (p.gd.col[g] === 15) { const c = goalCoins(p, 3); bank(p, c); say(p, "[図鑑] " + GENRES[g].jp + " がそろいました。このジャンルの再生数 +5%、報酬 +" + comma(c), "[Collection] " + GENRES[g].en + " complete. +5% views for this genre, reward +" + comma(c), "#FFD700") }
+}
+/* 投稿した時 */
+function countVideo(p, v, hits) {
+  if (v.g === APOLOGY) return
+  const lv = mastery(p, v.g)
+  p.gd.xp[v.g] += 1 + hits
+  count(p, "post"); count(p, v.s === 0 ? "short" : "long"); count(p, "hit", hits)
+  if (hits === 3) count(p, "best")
+  for (const [k, f] of [["viral", FLAG.viral], ["trend", FLAG.trend], ["spon", FLAG.sponsor], ["collab", FLAG.collab]]) if (v.f & f) count(p, k)
+  const up = mastery(p, v.g)
+  if (up > lv) say(p, "[熟練度] " + GENRES[v.g].jp + " が Lv" + up + " になりました。再生数 +" + up * 3 + "%、レア度が上がる確率 " + up * 2 + "%", "[Mastery] " + GENRES[v.g].en + " reached Lv" + up + ". Views +" + up * 3 + "%, " + up * 2 + "% chance of rarer footage", "#C58BFF")
+}
+/* 実績の確認。1秒ごと。数字の演出中は先に結果が分かってしまうので待つ */
+function checkFeats(p) {
+  const G = p.gd, was = rankOf(p), got = []
+  if (p.subs > G.best) { G.best = p.subs; mark(p, "goals") }
+  let sum = 0
+  FEATS.forEach((f, i) => { const v = f.v(p); while (G.tier[i] < f.t.length && v >= f.t[G.tier[i]]) { sum += FEAT_COINS[G.tier[i]]; got.push([f, f.t[G.tier[i]]]); G.tier[i]++ } })
+  if (!got.length) return
+  bank(p, sum)
+  if (got.length > 3) say(p, "[実績] " + got.length + " 個をまとめて達成しました。報酬 +" + comma(sum), "[Achievement] Unlocked " + got.length + " at once. Reward +" + comma(sum), "#FFD700")
+  else for (const [f, n] of got) say(p, "[実績達成] " + f.jp + " " + fmt(p, n) + "。再生数 +0.5%", "[Achievement] " + f.en + " " + fmt(p, n) + ". Views +0.5%", "#FFD700")
+  sound(p, "exp_levelup", 0.6)
+  const r = rankOf(p)
+  if (r !== was) { big(p, "称号「" + r[1] + "」", "RANK: " + r[2].toUpperCase(), "#FFD700", 3000); say(p, "称号が「" + r[1] + "」になりました", "Your new rank is " + r[2], "#FFD700") }
+}
+function claimGoals(p) {
+  const n = p.gd.bank
+  if (!n) return
+  p.gd.bank = 0
+  mark(p, "goals")
+  earn(p, n); flush(p)
+  sound(p, "cashRegister")
+  say(p, "報酬 +" + comma(n) + " コインを受け取りました", "Collected " + comma(n) + " coins", "#FFD700")
+  dirtyShop(p, "gear", "furn")
+  setTut(p, 5, 6)
+}
+/* 殿堂入りできない理由 */
+function starBlock(p) {
+  if (p.gd.star >= STAR_MAX) return ["殿堂入りは最大の " + STAR_MAX + " 回です", "You reached the maximum of " + STAR_MAX]
+  if (p.subs < STAR_SUBS) return ["登録者 100万人 が必要です", "You need 1,000,000 subscribers"]
+  if (busy(p) || p.job || p.rev || p.run) return ["編集・投稿・撮影が終わってから選んでください", "Finish editing, posting and filming first"]
+  return null
+}
+/* 殿堂入り。登録者・コイン・機材とPCを最初に戻し、代わりに再生数の倍率を永久に上げる */
+function enterHall(p) {
+  const no = starBlock(p)
+  if (no) return say(p, no[0], no[1], "#FFB347")
+  const pc = p.items.find((i) => i.t === "pc")
+  p.gd.best = Math.max(p.gd.best, p.subs); p.gd.star++
+  p.subs = 0; p.coins = CFG.startCoins
+  p.items = [{ t: "pc", lv: 1, u: pc.u, v: pc.v }]
+  p.misc.pc = { cpu: 1, gpu: 1, ram: 1, ssd: 1 }
+  p.misc.flame = p.misc.spon = null
+  mark(p, "goals", "subs", "coins", "items", "misc"); flush(p); syncCoins(p)
+  if (p.room >= 0) renderRoom(p.room)
+  dirtyShop(p, "gear", "furn", "place")
+  deskHome(p)
+  big(p, "殿堂入り " + p.gd.star + "回目", "HALL OF FAME x" + p.gd.star, "#FFD700", 5000)
+  sound(p, "crowdCheer", 0.9)
+  sayAll(p.name + " のチャンネルが殿堂入りしました（" + p.gd.star + "回目）。新しい挑戦が始まります", p.name + "'s channel entered the Hall of Fame (x" + p.gd.star + ") and starts fresh", "#FFD700")
+  say(p, "これからずっと再生数 +" + p.gd.star * 25 + "%", "Views +" + p.gd.star * 25 + "% from now on", "#7CFC8A")
 }
 
 /* ============================ 動画の編集と投稿 ============================ */
@@ -1889,7 +2140,6 @@ function finishEdit(p) {
   const Q = QUALS[e.hits]
   big(p, "クオリティ " + Q.n, "QUALITY " + Q.n, Q.color, 1800)
   startJob(p, e)
-  if (p.misc.tut === 1) setTut(p, 2)
 }
 /* 成績を計算し、炎上・案件・コラボの状態を進めてから投稿する */
 function commitVideo(p, e) {
@@ -1906,6 +2156,7 @@ function commitVideo(p, e) {
   }
   mark(p, "misc"); deskDirty(p)
   publish(p, v)
+  countVideo(p, v, e.hits)
 }
 /* 話題のゲームとセールは10分ごとに交代。時刻だけで決まる */
 const gameSlot = (ms) => Math.floor(ms / (CFG.trendMs * 2))
@@ -1929,7 +2180,7 @@ function makeVideo(p, e) {
   let f = 0
   let v = (E.baseViews + E.reachK * Math.pow(p.subs, E.reachP)) * RARES[e.r].mul * QUALS[e.hits].mul * (1 + G.view) * S.view * rnd(0.8, 1.25)
   const H = homeFx(p, e.g, e.x || 0, now)
-  v *= H.m
+  v *= H.m * goalMul(p, e.g)
   if (H.hot) f |= FLAG.hot
   if (e.g === trendAt(now)) { v *= CFG.trendMul; f |= FLAG.trend }
   if (p.misc.collab) { v *= CFG.collabMul; f |= FLAG.collab }
@@ -2003,6 +2254,7 @@ function endReveal(p) {
   }
   for (const l of videoLines(p, v)) call("sendMessage", p.id, l[0], { color: l[1] })
   checkAwards(p)
+  setTut(p, 1, p.items.length > 1 ? 5 : 2)
   dirtyShop(p, "gear", "furn"); deskDirty(p)
 }
 function checkAwards(p) {
@@ -2170,6 +2422,7 @@ function endLive(p) {
   const subs = Math.round(L.peak * 0.06 * (agencyBonus(p) ? CFG.agencyMul : 1)), views = Math.round(L.peak * 2.5)
   p.subs += subs; p.totalViews += views
   mark(p, "subs", "totalViews")
+  count(p, "live"); count(p, "chat", L.chats)
   big(p, "配信終了", "STREAM ENDED", "#FFFFFF", 2000)
   say(p, "配信結果: 最高視聴者 " + comma(L.peak) + " / スパチャ " + L.chats + "件 +" + comma(L.money) + " コイン / 登録者 +" + comma(subs),
     "Stream result: peak " + comma(L.peak) + " viewers / " + L.chats + " Super Chats +" + comma(L.money) + " coins / +" + comma(subs) + " subs", "#FFD700")
@@ -2564,6 +2817,9 @@ function hud(p, now) {
   const s = p.misc.spon
   row(T("企業案件", "Sponsor"), s ? gName(p, s.g) + " +" + fmt(p, s.r) + " (" + clock(s.exp - now) + ")" : T("なし", "None"), s ? "#7CFC8A" : null)
   row(T("部屋", "Room"), p.room >= 0 ? "No." + (p.room + 1) : T("空き待ち", "Waiting"))
+  if (p.gd.star) row(T("殿堂入り", "Hall of Fame"), p.gd.star + T("回", "x"), "#FFD700")
+  row(T("称号", "Rank"), rankName(p), "#C58BFF")
+  row(T("今日の目標", "Daily goals"), p.gd.dp.filter((x) => x < 0).length + "/3" + (p.gd.bank ? T("  報酬あり", "  reward") : ""), p.gd.bank ? "#7CFC8A" : null)
   if (p.misc.collab) row(T("コラボ", "Collab"), p.misc.collab.n + " +50%", "#FF9BD2")
   if (p.misc.flame) row(T("炎上中", "Backlash"), T("PCで謝罪 ", "Apologize at PC ") + clock(p.misc.flame.until - now), "#FF6666")
   const key = JSON.stringify(L)
@@ -2605,7 +2861,7 @@ function join(id) {
   if (P[id]) return
   const p = {
     id, db: String(call("getPlayerDbId", id) || id), name: String(call("getEntityName", id) || "Player"), lang: null, loaded: false, tries: 0, nextLoad: 0,
-    room: -1, subs: 0, coins: 0, totalViews: 0, videos: 0, shields: 0, mats: newMats(), xm: {}, games: { 1: [0, 0] }, desk: null, holdAt: 0, items: [], vids: [], misc: {}, ag: null,
+    room: -1, subs: 0, coins: 0, totalViews: 0, videos: 0, shields: 0, mats: newMats(), xm: {}, games: { 1: [0, 0] }, desk: null, holdAt: 0, items: [], vids: [], misc: {}, gd: newGoals(), ag: null,
     dirty: new Set(), dirtyAt: 0, vlogLast: {}, shop: {}, catLang: {}, shopDirty: new Set(), shopOpen: false, cd: {}, run: null, edit: null, live: null, rev: null, qte: null, req: null,
     pc: { st: "off", away: 0 }, job: null, nextSpon: nowMs() + rnd(45, 90) * 1000, lastAct: 0, clickLock: 0, lowerEnd: 0
   }
@@ -2621,9 +2877,10 @@ function tryLoad(p) {
     if (++p.tries < 5) return
     p.noSave = true; p.loaded = true; p.items = [{ t: "pc", lv: 1, u: 6, v: 9 }]; p.coins = CFG.startCoins
     p.misc = { tut: 0, flame: null, spon: null, collab: null, th: 0, pc: { cpu: 1, gpu: 1, ram: 1, ssd: 1 } }
+    p.gd = newGoals()
     say(p, "セーブデータを読み込めませんでした。今回の進行は保存されません。入り直してください", "Your save could not be loaded. Progress will not be saved. Please rejoin", "#FF6666")
   }
-  if (p.isNew && !p.noSave) mark(p, "coins", "items", "misc")
+  if (p.isNew && !p.noSave) mark(p, "coins", "items", "misc", "goals")
   dirtyShop(p, "lang")
   if (!p.lang) { if (W.ready) warp(p, mid(CFG.town.spawn), CFG.town.look); return askLang(p) }
   enter(p)
@@ -2652,14 +2909,14 @@ function mainButtons(p) {
   call("setClientOption", p.id, "customButtons", [
     { id: "home", icon: "house", keycode: "KeyH", description: T("自分の部屋へ", "My room") }, { id: "town", icon: "store", keycode: "KeyJ", description: T("街へ", "Town") },
     { id: "collab", icon: "user-group", keycode: "KeyK", description: T("コラボ申込", "Collab") }, { id: "menu", icon: "shopping-cart", keycode: "KeyL", description: T("メニュー", "Menu") }
-  ])
+  ].concat(tutOn(p) ? { id: "skip", icon: "xmark", keycode: "KeyN", description: T("説明を終了", "Skip tutorial") } : []))
 }
 function setupUi(p) {
   closeDesk(p)
-  p.hudKey = ""
+  p.hudKey = ""; p.tutKey = "-"
   leaderCols(p)
   mainButtons(p)
-  call("setClientOption", p.id, "gameCamera", { mode: "default" })     /* PCを操作中にコードが保存し直された時の戻し忘れ対策 */
+  call("setClientOptions", p.id, { gameCamera: { mode: "default" }, blockReach: REACH, dialogue: null })     /* PCを操作中にコードが保存し直された時の戻し忘れ対策 */
   dirtyShop(p, "gear", "furn", "place", "agency", "travel", "lang")
   showAllLabels(p)
 }
@@ -2674,15 +2931,100 @@ function enter(p) {
   say(p, "ようこそ " + p.name + " さん。コマンド一覧は !help", "Welcome " + p.name + ". Type !help for commands", "#FFFFFF")
   const g = trendAt(nowMs())
   say(p, "[トレンド] 今は「" + GENRES[g].jp + "」が再生数 2.0倍", "[Trend] " + GENRES[g].en + " gets x2.0 views right now", GENRES[g].color)
-  tutHint(p)
+  rollGoals(p, nowMs())
+  if (tutOn(p)) laterFor(p, 2600, () => tutHint(p))
+  tutShow(p)
 }
-function setTut(p, n) { p.misc.tut = n; mark(p, "misc"); laterFor(p, 2500, () => tutHint(p)) }
+/* ---- 最初のチュートリアル ----
+   p.misc.tut = 0 撮影 / 1 編集と投稿 / 2 買い物 / 3 配置 / 5 やりこみの紹介 / 6 街 / 4 完了。4 が完了なのは、以前のセーブデータとの互換のため。
+   画面の上に「今やること」を1つだけ出し、行き先は矢印で、PCの中では押すボタンの点滅で示す。どの画面にいても、次に押す物が分かるようにする */
+const TUT = { 0: 1, 1: 2, 2: 3, 3: 4, 5: 5, 6: 6 }, TUT_END = 6
+const TUT_TALK = {
+  0: ["マネージャーです。まずは動画を1本出してみましょう。光る矢印の先のパソコンに座って、撮影します", "I'm your manager. Let's post your first video. Follow the arrows to your PC and sit down to film"],
+  1: ["いい素材が撮れました。次はパソコンで編集して、動画にして投稿します", "Great footage. Now edit it on your PC and post it as a video"],
+  2: ["初投稿おめでとうございます。もらったコインで部屋の物を買うと、次の動画がもっと伸びます", "Congratulations on your first video. Spend your coins on room items to make the next one do better"],
+  3: ["買った物は、部屋に置くと効果が出ます。メニューの「配置」で「自動」を選ぶだけです", "Items work once they are in your room. Open Place in the menu and pick Auto"],
+  5: ["ミッションや実績の報酬は、パソコンの「やりこみ」で受け取れます。のぞいてみましょう", "Mission and achievement rewards wait in Goals on your PC. Let's take a look"],
+  6: ["最後は街です。8つのロケ地で、もっと珍しい素材が撮れます。行ってみましょう", "Last stop: the town. Its 8 spots give rarer footage. Let's go"]
+}
+const TUT_COINS = { 0: 50, 1: 100, 2: 50, 3: 100, 5: 100, 6: 300 }
+const tutOn = (p) => TUT[p.misc.tut] !== undefined
+/* 今やること。{ jp, en, hl: 光らせるボタン(項目か "back"), pc: PCへ矢印を出す } */
+function tutGoal(p) {
+  const n = p.misc.tut, D = p.desk, at = D ? D.page : "", home = p.room >= 0 && inRoom(p, p.room), G = (jp, en, hl, pc) => ({ jp, en, hl, pc })
+  const back = () => G("左上の「戻る」を押す", "Press Back at the top left", "back"), app = (k, jp, en) => G("画面の「" + jp + "」を押す", "Press " + en + " on the screen", (q) => q.go && q.go[0] === k)
+  const sit = (jp, en) => (p.pc.st === "boot" ? G("パソコンの起動を待つ", "Wait for your PC to start") : !home ? G("H キーで自分の部屋に帰る", "Press H to go to your room") : G("矢印の先のPCを右クリック（スマホはタップ）" + jp, "Right-click (or tap) the PC at the arrow" + en, null, true))
+  if (n === 0) {
+    if (p.run) return p.run.k === "home" ? G("画面に出るミニゲームに合わせてクリックする（3回）", "Play the 3 mini games that pop up") : G("ロケ地の案内どおりに撮影する", "Follow the steps at this filming spot")
+    if (p.room < 0) return G("J キーで街へ行き、ロケ地で撮影する", "Press J for town and film at any spot")
+    if (!D) return sit("して座る", " to sit down")
+    return at === "home" ? app("studio", "おうち撮影", "Home studio") : at === "studio" ? G("「雑談・質問」を押す", "Press Talk", (q) => q.go && q.go[1] === TALK) : at === "shoot" && D.arg === TALK ? G("好きな話題を押すと撮影が始まる", "Press any topic to start filming", (q) => !!q.run) : back()
+  }
+  if (n === 1) {
+    if (p.edit) return G("動く印が中央の枠に入った瞬間にクリックする（3回）", "Click when the marker is inside the center zone (3 times)")
+    if (p.job) return G("動画の書き出しと投稿を待つ（自動で終わります）", "Wait while your video renders and uploads")
+    if (p.rev) return G("再生数と登録者が伸びるのを見る", "Watch your views and subs grow")
+    if (p.run) return G("撮影を終わらせる", "Finish filming")
+    if (!D) return sit("して、もう一度座る", " to sit down again")
+    return at === "home" ? app("edit", "動画編集", "Video editor") : at === "edit" ? G("使う素材を押す", "Press the footage to use", (q) => q.go && q.go[0] === "style") : at === "style" ? G("「ショート動画を作る」を押す", "Press Make a Short", (q) => q.i === "mobile-screen-button") : back()
+  }
+  if (n === 2) return D ? G("「席を立つ」（H キー）で席を立つ", "Press H to leave the PC", "back") : G("L キーでメニューを開き、「家具」の観葉植物を買う", "Press L for the menu and buy a House plant in Furniture")
+  if (n === 3) return D ? G("「席を立つ」（H キー）で席を立つ", "Press H to leave the PC", "back") : G("L キーのメニューの「配置」で、買った物を部屋に置く", "Press L, open Place and put your item in the room")
+  if (n === 5) return !D ? sit("して座る", " to sit down") : at === "home" ? app("goals", "やりこみ", "Goals") : at !== "goals" ? back() : p.gd.bank ? G("「報酬を受け取る」を押す", "Press Collect rewards", (q) => q.i === "gift") : G("称号と報酬の画面です。このまま少し待つ", "This is your rank and rewards. Wait a moment")
+  if (n === 6) return D ? G("「席を立つ」（H キー）で席を立つ", "Press H to leave the PC", "back") : G("J キーで街へ行く", "Press J to go to town")
+  return null
+}
+/* 画面の上の「今やること」と矢印を、変わった時だけ送る */
+function tutShow(p) {
+  const g = tutOn(p) && p.lang && W.ready ? tutGoal(p) : null, key = g ? p.lang + p.misc.tut + g.jp + (g.pc ? p.room : "") : ""
+  if (p.desk) talk(p, null)     /* 会話の欄がPCの画面に重なるので、座ったら消す */
+  if (key === (p.tutKey || "")) return
+  const pc = g && g.pc ? pcItem(p) : null, a = pc ? mid(roomRel(p.room, pc.u, 1, Math.max(1, pc.v - 1))) : null
+  if (!did("setClientOption", p.id, "middleTextTop", g ? [st(t(p.id, "チュートリアル ", "Tutorial ") + TUT[p.misc.tut] + "/" + TUT_END + "   ", "#7CFC8A", 18, "700"), st(t(p.id, g.jp, g.en), "#FFFFFF", 20, "700")] : "")) return
+  p.tutKey = key
+  call("setClientOption", p.id, "groundArrowPath", a ? { target: a, colour: "#ffd700" } : null)
+  if (pc) arrow(p, "tut", roomRel(p.room, pc.u, 2, pc.v), t(p.id, "ここをクリック", "Click here"), "#FFD700"); else noArrow(p, "tut")
+}
+/* 下の会話欄。line が null なら消す */
+function talk(p, line) {
+  if (!line) { if (p.talkEnd) { p.talkEnd = 0; call("setClientOption", p.id, "dialogue", null) } return }
+  if (did("setClientOption", p.id, "dialogue", { line: tp(p, line), speakerName: t(p.id, "マネージャー", "Manager"), voice: "soft" })) p.talkEnd = nowMs() + 12000
+}
 function tutHint(p) {
-  const n = p.misc.tut
-  if (n === 0) say(p, "[手順1] J で街へ行き、8つのロケ地のどれかで素材を撮影しよう。部屋のPCの「おうち撮影」でも撮れます", "[Step 1] Press J for town and film at any of the 8 spots, or use Home studio on your PC", "#7CFC8A")
-  if (n === 1) say(p, "[手順2] H で部屋に戻り、PCの前に座って「動画編集」で動画を作ろう", "[Step 2] Press H to go home, then sit at your PC and open Video editor", "#7CFC8A")
-  if (n === 2) say(p, "[手順3] L のメニューから機材を買い、「配置」で部屋に置いて強化しよう", "[Step 3] Press L, buy gear, then put it in your room with Place", "#7CFC8A")
-  if (n === 3) { say(p, "チュートリアル完了。登録者10万人で銀の盾が飾られます", "Tutorial done. Reach 100,000 subs for the Silver Award", "#FFD700"); p.misc.tut = 4; mark(p, "misc") }
+  const L = TUT_TALK[p.misc.tut]
+  if (!L) return
+  if (!p.desk) talk(p, L)
+  say(p, "[チュートリアル " + TUT[p.misc.tut] + "/" + TUT_END + "] " + L[0], "[Tutorial " + TUT[p.misc.tut] + "/" + TUT_END + "] " + L[1], "#7CFC8A")
+}
+/* 手順 n から m へ。最初の1回だけ、手順ごとにコインがもらえる */
+function setTut(p, n, m) {
+  if (p.misc.tut !== n) return
+  p.misc.tut = m
+  if (!p.misc.tutPaid) { earn(p, TUT_COINS[n]); say(p, "手順 " + TUT[n] + " クリア。ごほうび +" + TUT_COINS[n] + " コイン", "Step " + TUT[n] + " done. Reward +" + TUT_COINS[n] + " coins", "#FFD700") }
+  if (m === 4) endTut(p, true)
+  else { sound(p, "levelup", 0.5); laterFor(p, 1500, () => { if (p.misc.tut === m) tutHint(p) }) }
+  mark(p, "misc")
+  mainButtons(p)
+  tutShow(p); deskDirty(p)
+}
+function endTut(p, clear) {
+  p.misc.tut = 4; p.misc.tutPaid = 1
+  mark(p, "misc")
+  if (clear) {
+    big(p, "チュートリアル完了", "TUTORIAL COMPLETE", "#FFD700", 4000)
+    sound(p, "crowdCheer", 0.7)
+    talk(p, ["おつかれさまでした。気になるロケ地へ行ってみましょう。まずは登録者 10万人の銀の盾が目標です", "Well done. Try any spot you like. Your first big goal is 100,000 subs and the Silver Award"])
+    say(p, "チュートリアル完了。もう一度見る時は !tutorial、操作の一覧は !help", "Tutorial complete. Replay it with !tutorial, or see commands with !help", "#FFD700")
+  } else { talk(p, null); say(p, "チュートリアルを終了しました。!tutorial でいつでも見られます", "Tutorial skipped. Type !tutorial to see it any time", "#DDDDDD") }
+  tutShow(p); deskDirty(p)
+}
+function startTut(p) { p.misc.tut = 0; mark(p, "misc"); if (!p.desk) mainButtons(p); tutHint(p); tutShow(p); deskDirty(p) }
+/* 間違って押しても終わらないように、2回押したら終わる */
+function skipTut(p) {
+  if (!tutOn(p)) return
+  if (nowMs() > (p.skipAt || 0)) { p.skipAt = nowMs() + 5000; return say(p, "もう一度押すと、チュートリアルを終了します", "Press again to skip the tutorial", "#FFB347") }
+  endTut(p)
+  if (!p.desk) mainButtons(p)
 }
 function leave(id) {
   const p = P[id]
@@ -2767,6 +3109,7 @@ function help(p) {
     ["!collab 近くの人とコラボ / !accept 承諾 / !deny 拒否 / !lang jp|en 言語", "!collab with someone near / !accept / !deny / !lang jp|en"],
     ["!agency create 名前 | invite 名前 | join 事務所名 | accept 名前 | kick 名前 | leave | disband | rank", "!agency create <name> | invite <player> | join <agency> | accept <player> | kick <player> | leave | disband | rank"]
   ]
+  L.push(["!tutorial 遊び方の説明をもう一度見る / !skip 説明を終了", "!tutorial replay the tutorial / !skip end it"])
   for (const l of L) say(p, l[0], l[1], "#DDDDDD")
   if (isAdmin(p)) say(p, "管理者: !buildworld 街の自動建築 / !buildworld stop 中止 / !dev coins|subs 数値 / !dev mats 動作確認用 / !pctext 高さ 大きさ PC画面の文字調整", "Admin: !buildworld / !buildworld stop / !dev coins|subs <n> / !dev mats for testing / !pctext <up> <size> PC text", "#FFD700")
 }
@@ -2778,6 +3121,8 @@ function command(p, text) {
   switch (c) {
     case "help": return help(p)
     case "home": return goHome(p)
+    case "tutorial": return startTut(p)
+    case "skip": return tutOn(p) ? endTut(p) : undefined
     case "town": case "hub": return goTown(p)
     case "go": { const n = parseInt(rest, 10); if (SPOTS[n - 1] !== undefined) return goSpot(p, SPOTS[n - 1]); return say(p, "!go " + SPOTS.map((g, i) => (i + 1) + " " + GENRES[g].place[0]).join(" / "), "!go " + SPOTS.map((g, i) => (i + 1) + " " + GENRES[g].place[1]).join(" / "), "#FFB347") }
     case "shop": case "menu": return call("openShop", p.id, false)
@@ -3289,6 +3634,9 @@ function tickPlayer(p, now, n) {
   if (!p.lang) return
   tickSponsor(p, now)
   tickPc(p, now)
+  if (!p.rev && !p.live) checkFeats(p)
+  tutShow(p)
+  if (p.talkEnd && now > p.talkEnd) talk(p, null)
   hud(p, now)
   leaderVals(p)
   const r = agOf(p)
@@ -3333,6 +3681,7 @@ onPlayerPressedButton = guard("button", (id, b) => {
   else if (b === "town") goTown(p)
   else if (b === "collab") collab(p)
   else if (b === "menu") call("openShop", p.id, true)
+  else if (b === "skip") skipTut(p)
 })
 onUiRequestResponded = guard("uiRequest", (id, rid, yes) => { const p = P[id]; if (p && p.req && p.req.ui === rid) { p.req.ui = undefined; answer(p, !!yes) } })
 onRespawnRequest = guard("respawn", (id) => { const p = P[id]; if (p && W.ready) return p.room >= 0 ? homePos(p) : mid(CFG.town.spawn) })

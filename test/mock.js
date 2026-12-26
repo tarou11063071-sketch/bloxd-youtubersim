@@ -67,11 +67,14 @@ function makeWorld(opts = {}) {
   const setOpt = (id, k, v) => {
     const p = needP(id)
     if (!OPTS.has(k)) bad("unknown client option " + k)
-    if (["RightInfoText", "middleTextLower", "middleTextUpper"].includes(k)) text(id, v, k)
+    if (["RightInfoText", "middleTextLower", "middleTextUpper", "middleTextTop"].includes(k)) text(id, v, k)
     if (k === "music" && v !== null && !MUSIC.has(v)) bad("unknown music " + v)
     if (/Colour(Override)?$/.test(k) && v !== null && !/^#[0-9a-f]{6}$/.test(v)) bad("bad colour " + k)
     if (k === "cameraTint" && v !== null && (v.length !== 4 || v.some((c) => c < 0 || c > 1))) bad("bad tint")
     if (k === "gameCamera") { if (!["default", "fixed"].includes(v.mode)) bad("camera mode"); if (v.mode === "fixed") { v3(v.position, "cam"); v3(v.lookDirection, "cam") } }
+    if (k === "blockReach" && !(n(v, "reach") >= 0 && v <= 20)) bad("blockReach")
+    if (k === "dialogue" && v !== null) { for (const q in v) if (!["line", "speakerName", "voice", "animateIn"].includes(q)) bad("dialogue key " + q); text(id, v.line, "dialogue"); text(id, v.speakerName, "dialogue"); if (!["soft", "regular", "dark", "high-pitched", "gruff", "lively", "posh", "mechanical"].includes(v.voice)) bad("voice") }
+    if (k === "groundArrowPath" && v !== null) { v3(v.target, "path"); if (!/^#[0-9a-f]{6}$/.test(v.colour)) bad("path colour") }
     if (k === "customButtons") for (const b of v) { icon(b.icon); text(id, b.description, "button"); if (!/^Key[A-Z]$/.test(b.keycode)) bad("keycode") }
     if (k === "lobbyLeaderboardInfo") for (const c in v) { text(id, v[c].displayName, "lb"); n(v[c].sortPriority, "lb") }
     p.opt[k] = v
@@ -175,7 +178,7 @@ function makeWorld(opts = {}) {
     w.random = M.random
     w.ctx = vm.createContext({ api: w.api, Math: M })
     const src = fs.readFileSync(path.join(__dirname, "..", "index.js"), "utf8")
-    vm.runInContext(src + "\n;globalThis.__g = { CFG, P, rooms, W, AG, meshSet, MAZE, SLOTS, ITEMS, GENRES, RARES, AWARDS, FLAG, inter, stepPos, mazeCell, roomRel, trendAt, PLAY, SPOTS, GAMES, PRODUCTS, PAGES, VTABS, vStat, vTitle, hotGame, saleGame, gamePrice, fatigue, homeFx, startHome, homeBlock, matList, deskShow, openDesk, closeDesk, matRow, xList, PARTS, THUMBS, pcModel, pcView, padPos, AREA, makeVideo, publish, gear, cantPlace, zoneSize, placeItem, plan, SHOP, videoLines, flush, abs, mid, footprint, priceOf, cleanName, agencyTop, agSum }", w.ctx, { filename: "index.js" })
+    vm.runInContext(src + "\n;globalThis.__g = { CFG, P, rooms, W, AG, meshSet, MAZE, SLOTS, ITEMS, GENRES, RARES, AWARDS, FLAG, inter, stepPos, mazeCell, roomRel, trendAt, PLAY, SPOTS, GAMES, PRODUCTS, PAGES, VTABS, FEATS, DAILY, WEEKLY, RANKS, dailyOf, weeklyOf, dayOf, mastery, goalMul, colCount, featCount, count, tutGoal, newGoals, uiPad, vStat, vTitle, hotGame, saleGame, gamePrice, fatigue, homeFx, startHome, homeBlock, matList, deskShow, openDesk, closeDesk, matRow, xList, PARTS, THUMBS, pcModel, pcView, padPos, AREA, makeVideo, publish, gear, cantPlace, zoneSize, placeItem, plan, SHOP, videoLines, flush, abs, mid, footprint, priceOf, cleanName, agencyTop, agSum }", w.ctx, { filename: "index.js" })
     w.g = w.ctx.__g
     w.langOf = (id) => (w.g.P[id] ? w.g.P[id].lang : null)
     for (const k of Object.keys(w.ctx)) if (/^(on[A-Z]|tick$|doPer)/.test(k) && k !== "tick" && !F.callbacks.includes(k)) w.violations.push("unknown callback " + k)
@@ -232,6 +235,7 @@ function makeWorld(opts = {}) {
     const p = w.g.P[id], D = p.desk
     if (!D) throw new Error("席に座っていない: " + re)
     for (let k = 0; k < 12; k++) {
+      if (D.per === 8 && D.items.length === 8 && re.test(D.items[7].t) && !D.items.slice(0, 7).some((q) => re.test(q.t))) { const off = !!D.items[7].off; w.press(id, D.ui.find((x) => x.k === "next")); return off ? "off" : "ok" }
       const i = D.items.findIndex((q) => re.test(q.t))
       if (i < 0) throw new Error("ボタンがない " + re + ": " + D.items.map((q) => q.t).join(" / "))
       const row = D.ui.find((x) => x.k === "row" && D.off + x.i === i)
@@ -242,7 +246,7 @@ function makeWorld(opts = {}) {
   }
   w.nav = (id, ...res) => { w.sit(id); w.tick(6); const p = w.g.P[id]; while (p.desk && p.desk.stack.length) w.press(id, p.desk.ui.find((x) => x.k === "back")); let r; for (const q of res) r = w.click(id, q); return r }
   w.lines = (id, e) => { const v = w.meshes[e].seen[id] && w.meshes[e].seen[id].multilineTextBox, L = [[]]; if (!v) return []; for (const q of v.content) if (q.str === "\n") L.push([]); else L[L.length - 1].push(q); return L }
-  w.body = (id) => { const D = w.g.P[id].desk; w.g.deskShow(w.g.P[id]); return w.lines(id, D.fix.title.e).concat(w.lines(id, D.text.e)).map((l) => l.map((q) => q.str || "").join("").trim()).join("\n") }
+  w.body = (id) => { const D = w.g.P[id].desk; w.g.deskShow(w.g.P[id]); return w.lines(id, D.fix.title.e).concat(w.lines(id, D.text.e)).map((l) => l.map((q) => q.str || "").join("").trim()).filter(Boolean).join("\n") }
   /* 本体の描き方をまねて、画面のどこに出るかを求める。値は、カメラの中心からの角度の正接（右と上が正）。
      箱は座標が底の中心。文字の板は見る人から見て右に 0.6 + 幅の半分ずれ、上端が +2.1、1px = 1/320 ブロック */
   const px = (q) => parseFloat(q.style.fontSize), em = (x) => [...x].reduce((n, c) => n + (c.charCodeAt(0) < 256 ? 0.6 : 1), 0)
@@ -254,8 +258,13 @@ function makeWorld(opts = {}) {
     for (const l of L) { const n = l.reduce((n, q) => n + (q.icon ? 1 : [...q.str].length), 0); if (n > 32) bad("32文字を超えて折り返される " + n + ": " + l.map((q) => q.str || "").join("")) }
     if (W > 2048 || H > 2048) bad("文字の画像が大きすぎる")
     const dx = c[0] - m[0], dz = c[2] - m[2], n = Math.hypot(dx, dz), k = W / 640 + 0.6, last = L[L.length - 1]
-    const skip = (l) => { let n = 0; for (const q of l) { if (q.str && !q.str.trim()) n += px(q) * em(q.str); else break } return n }, left = Math.min(...L.map(skip))
-    return seen(id, m[0] - k * dz / n, m[1] + 2.1 - H / 640, m[2] + k * dx / n, [(-W / 2 + 15 + left) / 320, (-W / 2 + 15 + Math.max(...wide)) / 320], [(-H / 2 + 8 + 11) / 320, (H / 2 - 22) / 320])
+    if (!w.meshes[e].seen[id].multilineTextBox.backgroundColor.endsWith(" 0)") ? false : Math.abs(W - Math.round(W)) > 0.6 || [W, H].some((x) => { const q = Math.ceil(x - 0.05); return q <= 1024 ? (q & (q - 1)) !== 0 : q % 64 !== 0 })) bad("文字の板の大きさが半端 " + W + "x" + H)
+    void last
+    /* 板の大きさを合わせるための、空白だけの行は枠の判定に入れない */
+    const blank = (l) => l.every((q) => q.str && !q.str.trim()); let end = L.length; while (end > 1 && blank(L[end - 1])) end--
+    const pad = L.slice(end).reduce((n, l) => n + big(l) + 30, 0), V = L.slice(0, end), wide1 = wide.slice(0, end)
+    const skip = (l) => { let n = 0; for (const q of l) { if (q.str && !q.str.trim()) n += px(q) * em(q.str); else break } return n }, left = Math.min(...V.map(skip))
+    return seen(id, m[0] - k * dz / n, m[1] + 2.1 - H / 640, m[2] + k * dx / n, [(-W / 2 + 15 + left) / 320, (-W / 2 + 15 + Math.max(...wide1)) / 320], [(-H / 2 + 8 + 11 + pad) / 320, (H / 2 - 22) / 320])
   }
   /* 素材と種類を選んで編集を始める */
   w.make = (id, style, re) => { w.sit(id); w.nav(id, /^(動画編集|Video editor)$/); if (w.g.P[id].desk && !w.g.P[id].desk.items.length) return "cannot"; w.click(id, re || /./); return w.click(id, style === "short" ? /ショート動画を作る|Make a Short/ : /長尺動画を作る|Make a long/) }

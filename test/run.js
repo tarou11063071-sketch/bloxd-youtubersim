@@ -363,7 +363,7 @@ console.log("== PCの画面の操作 ==")
 test("Bキーのショップに PC の機能は残っておらず、全部PCの画面から行ける", () => {
   const { w, g } = town(); const b = player(w, "Bob"), p = g.P[b], W = w.players[b]; assert.deepStrictEqual(Object.keys(W.shop).sort(), ["agency", "furn", "gear", "lang", "place", "travel"]); const v0 = p.videos; p.mats[0][0] = 1
   for (const [c, k] of [["create", "short"], ["create", "live"], ["pc", "cpu"], ["videos", "v1"]]) w.cb("onPlayerBoughtShopItem", b, c, k, {}, undefined); w.sec(1); assert(!p.edit && !p.live && p.videos === v0 && p.misc.pc.cpu === 1)
-  w.sit(b); assert.deepStrictEqual([...p.desk.items.map((q) => q.t)], ["動画編集", "動画と分析", "ゲーム", "おうち撮影", "ライブ配信", "受信メール", "PCの管理"]); clean(w)
+  w.sit(b); assert.deepStrictEqual([...p.desk.items.map((q) => q.t)], ["動画編集", "動画と分析", "ゲーム", "おうち撮影", "ライブ配信", "受信メール", "PCの管理", "やりこみ"]); clean(w)
 })
 test("画面は本人だけに見え、文字とボタンの位置がそろい、カメラに全部収まる。閉じると全部消える", () => {
   const { w, a, g } = town(); const b = player(w, "Bob"), p = g.P[b], n0 = Object.keys(w.meshes).length
@@ -400,14 +400,14 @@ test("日本語でも英語でも、全ページの文字が枠からはみ出�
   const { w, g } = town({ seed: 9 }); const em = (x) => [...x].reduce((n, c) => n + (c.charCodeAt(0) < 256 ? 0.56 : 1), 0), px = (q) => parseInt(q.style.fontSize, 10); let small = 99, small2 = 99
   for (const lang of ["jp", "en"]) {
     const b = player(w, "L" + lang, lang), p = g.P[b]; p.subs = 54321; p.items[0].lv = 2; for (let i = 1; i <= 10; i++) p.games[i] = [1, 1]; for (let i = 0; i < 12; i++) { p.mats[g.PLAY[i]][i % 4] = 2; const G = g.PLAY[i], x = G === 3 ? 9 : G === 11 ? 4 : 0; p.vids.push(Object.assign(g.makeVideo(p, { g: G, x, r: i % 4, s: "long", hits: 3 }), { n: i + 1 })) } p.xm["3:9"] = [1, 1, 1, 1]; p.misc.spon = { g: 3, r: 99999, c: 0, exp: w.now + 9e5 }; p.misc.flame = { lost: 1234, until: w.now + 9e5 }; g.rooms[p.room].dirty = true; w.sec(1); w.sit(b)
-    const L = [["home"], ["edit"], ["style", [3, 1, 9]], ["style", [0, 0, 0]], ["videos", 0], ["channel"], ["games"], ["game", 9], ["game", 1], ["studio"], ["shoot", 9], ["shoot", 10], ["shoot", 11], ["shoot", 12], ["live"], ["mail"], ["system"]]; for (const v of p.vids) for (let k = 0; k < 7; k++) L.push(["video", { n: v.n, k }])
+    const L = [["home"], ["edit"], ["style", [3, 1, 9]], ["style", [0, 0, 0]], ["videos", 0], ["channel"], ["games"], ["game", 9], ["game", 1], ["studio"], ["shoot", 9], ["shoot", 10], ["shoot", 11], ["shoot", 12], ["live"], ["mail"], ["system"], ["goals"], ["missions"], ["feats"], ["album"], ["mastery"], ["hall"], ["hall", 1]]; for (const v of p.vids) for (let k = 0; k < 7; k++) L.push(["video", { n: v.n, k }])
     for (const [page, arg] of L) { const D = p.desk; D.page = page; D.arg = arg; D.stack = page === "home" ? [] : [["home", null, 0, 0]]; D.off = D.sel = 0; do { g.deskShow(p); const inside = (e, B, n) => { const A = w.textRect(b, e); assert(A[0] > B[0] && A[1] < B[1] && A[2] > B[2] && A[3] < B[3], page + " " + n + " が枠からはみ出す: " + w.lines(b, e).map((l) => l.map((q) => q.str || "*").join("")).join(" / ") + " " + A.map((q) => q.toFixed(3)) + " 枠 " + B.map((q) => q.toFixed(3))) }
       const S = w.boxRect(b, D.all[1]), bar = w.boxRect(b, D.all[2]), rows = D.ui.filter((x) => w.meshes[x.e].seen[b].canSee !== false); let left = S[1]
-      const cells = rows.map((x) => { const R = w.boxRect(b, x.e), e = page === "home" && x.k === "row" ? (R[1] - R[0]) : 0; return [R[0] - e * 0.12, R[1] + e * 0.12, R[2] - e * 0.26, R[3]] }); cells.forEach((A, i) => cells.slice(0, i).forEach((B) => assert(A[1] <= B[0] + 1e-6 || B[1] <= A[0] + 1e-6 || A[3] <= B[2] + 1e-6 || B[3] <= A[2] + 1e-6, page + " 名前が隣と重なる"))); const TB = w.textRect(b, D.text.e); void left
+      const cells = rows.map((x) => { const R = w.boxRect(b, x.e), e = page === "home" && x.k !== "back" ? (R[1] - R[0]) : 0; return [R[0] - e * 0.12, R[1] + e * 0.12, R[2] - e * 0.26, R[3]] }); cells.forEach((A, i) => cells.slice(0, i).forEach((B) => assert(A[1] <= B[0] + 1e-6 || B[1] <= A[0] + 1e-6 || A[3] <= B[2] + 1e-6 || B[3] <= A[2] + 1e-6, page + " 名前が隣と重なる"))); const TB = w.textRect(b, D.text.e); void left
       for (const x of rows) { const A = cells[rows.indexOf(x)]; inside(x.txt.e, A, "ボタン"); assert(TB[1] < A[0] || TB[0] > A[1] || TB[3] < A[2] || TB[2] > A[3], page + " 説明がボタンに重なる"); for (const l of w.lines(b, x.txt.e)) for (const q of l) if (q.str && q.str.trim()) small = Math.min(small, px(q)) }
       if (page === "home") { inside(D.text.e, [S[0], S[1], bar[3], S[3]], "説明") } else { const F = w.boxRect(b, D.fix.win.e), H = w.boxRect(b, D.fix.bar.e), k = (n) => w.boxRect(b, D.ui.find((x) => x.k === n).e); inside(D.text.e, [F[0], F[1], F[2], H[2]], "説明"); inside(D.fix.title.e, [k("back")[1], k("close")[0], H[2], H[3]], "題名") }
       inside(D.fix.tray.e, [w.boxRect(b, D.ui.find((x) => x.k === "back").e)[1], bar[1], bar[2], bar[3]], "タスクバー")
-      small2 = Math.min(small2, px(w.lines(b, D.text.e).pop().pop())); D.off += 7 } while (D.off < D.items.length) }
+      small2 = Math.min(small2, px(w.lines(b, D.text.e)[0][0])); D.off += D.per } while (D.off < D.items.length) }
     g.closeDesk(p)
   }
   console.log("      一番小さい文字: ボタン " + small + "px、説明 " + small2 + "px（画面の高さ 1400px）"); assert(small >= 20 && small2 >= 28); clean(w)
@@ -461,6 +461,76 @@ test("全動画で7種類の分析が見られ、数値が互いに矛盾せず�
 })
 test("一覧は新しい順・視聴・収益・登録者で並べ替えられ、古い保存データの動画も分析できる", () => {
   const db = { db_Bob: { ytsim_lang: "en", ytsim_videos: 3, ytsim_vlog0: JSON.stringify([[1, 0, 0, 1, 2, 500, 40, 3, 5, 6, 70, 0, 1, 1700000000], [2, 3, 1, 2, 3, 9000, 700, 20, 50, 90, 10, 1, 0, 1700000100], [3, 4, 2, 0, 3, 100, 9, 1, 2, 3, 40, 0, 0, 1700000200]]) } }, { w, g } = town({ db }); const b = player(w, "Bob", "en"), p = g.P[b]; assert.strictEqual(p.vids.length, 3); w.nav(b, /^Analytics$/); const ord = () => p.desk.items.slice(2).map((q) => q.t.match(/#(\d+)/)[1]).join(""); assert.strictEqual(ord(), "321"); w.click(b, /^Sort/); assert.strictEqual(ord(), "213"); w.click(b, /^Sort/); assert.strictEqual(ord(), "132"); w.click(b, /^Sort/); assert.strictEqual(ord(), "213"); for (const n of [1, 2, 3]) { w.nav(b, /^Analytics$/, new RegExp("^#" + n + " ")); for (const T of g.VTABS) w.click(b, new RegExp("^" + T[0][1])) } w.chat(b, "!video 2"); assert(w.last(b, /Impressions: .*Click rate: .*Avg view: /)); w.chat(b, "!stats"); assert(w.last(b, /Views \+.*Subs \+/)); clean(w)
+})
+
+console.log("== チュートリアル ==")
+/* 画面の上の「今やること」と、光っているボタンだけを見て進める人 */
+function follow(w, g, b, lang) {
+  const p = g.P[b], W = w.players[b], seen = [], top = () => W.opt.middleTextTop && W.opt.middleTextTop.map((q) => q.str).join("")
+  w.auto = () => true
+  for (let i = 0; i < 400 && p.misc.tut !== 4; i++) {
+    w.sec(1)
+    const m = top(); if (!m) continue
+    if (seen[seen.length - 1] !== m) seen.push(m)
+    const G = g.tutGoal(p); if (!G) continue
+    if (G.pc) { assert(W.opt.groundArrowPath && W.arrows.tut, "矢印がない"); W.pos = W.opt.groundArrowPath.target.slice(); assert(w.use(b, (q) => q.k === "pc" && q.r === p.room), "矢印の先からPCに届かない"); continue }
+    assert(!W.opt.groundArrowPath && !W.arrows.tut, "矢印が残っている " + m)
+    if (p.desk && G.hl) {
+      assert(W.opt.dialogue == null, "会話の欄が画面に重なる")
+      const D = p.desk, lit = (x) => w.meshes[x.e].o.emissiveColor.join() === "226,150,0"; let x = null
+      for (let k = 0; k < 60 && !x; k++) { w.tick(1); x = D.ui.find(lit) }
+      assert(x, "光るボタンがない: " + m); w.press(b, x); continue
+    }
+    if (/J キー|Press J/.test(m)) w.cb("onPlayerPressedButton", b, "town")
+    else if (/H キー|Press H/.test(m)) w.cb("onPlayerPressedButton", b, p.desk ? "pc_exit" : "home")
+    else if (/観葉植物|House plant/.test(m)) { const k = Object.keys(W.shop.furn).find((k) => /観葉植物|House plant/.test(JSON.stringify(W.shop.furn[k]))); assert.strictEqual(w.buy(b, "furn", k), "ok", "最初のコインで買えない") }
+    else if (/配置|Place/.test(m)) assert.strictEqual(w.buy(b, "place", "i1"), "ok")
+  }
+  w.auto = null
+  return seen
+}
+test("書いてある通りに進めるだけで、日本語でも英語でも6つの手順が最後まで終わる", () => {
+  for (const lang of ["jp", "en"]) {
+    const { w, g } = town(); const b = player(w, "New", lang), p = g.P[b]; assert.strictEqual(p.misc.tut, 0); const t0 = w.now, S = follow(w, g, b, lang)
+    assert.strictEqual(p.misc.tut, 4, "途中で止まった: " + S.slice(-3).join(" | ")); for (let i = 1; i <= 6; i++) assert(S.some((m) => m.includes(i + "/6")), "手順 " + i + " が出ない " + S.join(" | "))
+    assert(p.videos >= 1 && p.items.length === 2 && p.items[1].u != null); assert(w.last(b, /チュートリアル完了|Tutorial complete/)); w.sec(14); assert.strictEqual(w.players[b].opt.middleTextTop, ""); assert.strictEqual(w.players[b].opt.dialogue, null); assert(!w.players[b].opt.customButtons.some((q) => q.id === "skip"))
+    console.log("      " + lang + " " + S.length + " 段階、約 " + Math.round((w.now - t0) / 1000) + " 秒"); if (lang === "jp") S.forEach((m) => console.log("        " + m))
+    const c = p.coins; w.chat(b, "!tutorial"); w.sec(1); assert.strictEqual(p.misc.tut, 0); assert(/1\/6/.test(JSON.stringify(w.players[b].opt.middleTextTop))); follow(w, g, b, lang); assert.strictEqual(p.misc.tut, 4); void c; assert(!(w.msgs[b].filter((m) => /ごほうび|Step 1 done/.test(m)).length > 6), "2回目はごほうびなし"); clean(w)
+  }
+})
+test("途中で寄り道しても案内が付いてくる。2回押しで終了でき、以前からの人には出ない", () => {
+  const { w, g } = town(); const b = player(w, "Bob"), p = g.P[b], W = w.players[b], top = () => W.opt.middleTextTop && W.opt.middleTextTop.map((q) => q.str).join("")
+  assert(/矢印の先/.test(top()), top()); w.sec(3); assert(/マネージャー/.test(W.opt.dialogue.line)); w.chat(b, "!town"); w.sec(1); assert(/H キー/.test(top())); assert.strictEqual(W.opt.groundArrowPath, null); w.nav(b, /^ゲーム$/); w.sec(1); assert(/戻る/.test(top())); w.leave(b); w.tick(5)
+  const c = w.join("Bob"); w.sec(2); assert.strictEqual(g.P[c].misc.tut, 0); assert(w.players[c].opt.middleTextTop.length); w.cb("onPlayerPressedButton", c, "skip"); assert.strictEqual(g.P[c].misc.tut, 0); w.cb("onPlayerPressedButton", c, "skip"); assert.strictEqual(g.P[c].misc.tut, 4); w.sec(1); assert.strictEqual(w.players[c].opt.middleTextTop, ""); assert.strictEqual(w.players[c].opt.groundArrowPath, null)
+  w.db.db_Old = { ytsim_lang: "en", ytsim_coins: 5, ytsim_misc: JSON.stringify({ tut: 4 }) }; const d = w.join("Old"); w.sec(5); assert.strictEqual(w.players[d].opt.middleTextTop, ""); assert(!w.last(d, /Tutorial \d/)); assert(!w.players[d].opt.customButtons.some((q) => q.id === "skip")); clean(w)
+})
+test("座っている間だけブロックに手が届かず、どの終わり方でも元に戻る", () => {
+  const { w, g } = town(); const b = player(w, "Bob"), p = g.P[b], W = w.players[b]
+  for (const f of [() => g.closeDesk(p), () => w.chat(b, "!town"), () => w.chat(b, "!lang jp"), () => { W.pos[0] += 1.5; w.sec(1) }]) { w.sit(b); const D = p.desk, wall = g.mid(g.roomRel(p.room, D.u, 1, D.v)), front = Math.abs(wall[2] - W.opt.gameCamera.position[2]) + 0.5; assert(W.opt.blockReach < front, W.opt.blockReach + " 壁まで " + front); assert(W.opt.blockReach > D.h, "画面より手前"); f(); assert(!p.desk); assert.strictEqual(W.opt.blockReach, 6) } clean(w)
+})
+
+console.log("== やりこみ ==")
+test("ミッション: 毎日3つと毎週2つが日付で決まり、達成すると報酬がたまってPCで受け取れる", () => {
+  const { w, g } = town(); const b = player(w, "Bob"), p = g.P[b], d = g.dayOf(w.now)
+  for (let i = 0; i < 400; i++) { const L = g.dailyOf(d + i); assert.strictEqual(new Set(L.map((m) => m.e)).size, 3); assert.strictEqual(new Set(g.weeklyOf(i).map((m) => m.e)).size, 2) } const used = new Set(); for (let i = 0; i < 60; i++) g.dailyOf(d + i).forEach((m) => used.add(m.e)); assert.strictEqual(used.size, g.DAILY.length)
+  assert.strictEqual(p.gd.day, d); const L = [...g.dailyOf(d)], c0 = p.coins; for (const m of L) g.count(p, m.e, m.n); assert.deepStrictEqual([...p.gd.dp], [-1, -1, -1]); assert(w.last(b, /全達成ボーナス/)); assert.strictEqual(p.coins, c0); const bank = p.gd.bank; assert(bank > 0); g.count(p, L[0].e, 99); assert.strictEqual(p.gd.bank, bank, "同じ日に2回はもらえない")
+  w.sit(b); assert.strictEqual(p.desk.items[7].b, "報酬"); w.nav(b, /^やりこみ$/, /ミッション/); assert(/更新まで/.test(w.body(b))); w.nav(b, /^やりこみ$/); w.tick(30); const now = p.gd.bank, c1 = p.coins; assert.strictEqual(w.click(b, /報酬を受け取る/), "ok"); assert.strictEqual(p.coins, c1 + now); assert.strictEqual(p.gd.bank, 0); w.tick(8); assert.strictEqual(w.click(b, /報酬を受け取る/), "off")
+  w.now += 86400000; w.sec(2); w.nav(b, /^やりこみ$/); assert.deepStrictEqual([...p.gd.dp], [0, 0, 0]); assert.strictEqual(p.gd.streak, 2); assert(w.last(b, /ログインボーナス.*2日連続/)); w.now += 3 * 86400000; g.count(p, "film"); assert.strictEqual(p.gd.streak, 1); clean(w)
+})
+test("撮影と投稿で実績・図鑑・熟練度が進み、再生数が増える。保存されて戻る", () => {
+  const { w, g } = town({ seed: 5 }); const b = player(w, "Bob"), p = g.P[b]; p.mats[0][3] = 1; const v = post(w, b, "long", 3); w.sec(9); assert.strictEqual(p.gd.n.post, 1); assert.strictEqual(p.gd.n.best, 1); assert.strictEqual(p.gd.xp[v.g], 4); assert.strictEqual(g.mastery(p, v.g), 1); assert(w.last(b, /熟練度.*Lv1/)); assert(w.last(b, /実績達成/)); assert(g.featCount(p) >= 2)
+  const avg = () => { let n = 0; for (let i = 0; i < 3000; i++) n += g.makeVideo(p, { g: 0, x: 0, r: 1, s: "long", hits: 1 }).v; return n / 3000 }, a0 = avg() / g.goalMul(p, 0); p.gd.col[0] = 15; p.gd.xp[0] = 400; p.gd.star = 2; const m = g.goalMul(p, 0); assert(Math.abs(m - (1 + g.featCount(p) * 0.005) * 1.3 * 1.05 * 1.5) < 1e-9); assert(Math.abs(avg() / a0 / m - 1) < 0.12)
+  const s = JSON.stringify(p.gd); assert(s.length < 1200, "保存が長い " + s.length); p.dirty.add("goals"); g.flush(p); w.leave(b); w.tick(3); const c = w.join("Bob"); w.sec(1); assert.deepStrictEqual(JSON.parse(JSON.stringify(g.P[c].gd)).xp, JSON.parse(s).xp); assert.strictEqual(g.P[c].gd.star, 2); w.leave(c)
+  for (const bad of ["[]", "5", "{\"n\":5,\"xp\":\"x\",\"col\":[99,-4,null],\"tier\":[99],\"dp\":{}}"]) { w.db.db_Bad = { ytsim_lang: "jp", ytsim_coins: 5, ytsim_goals: bad, ytsim_misc: JSON.stringify({ tut: 4 }) }; const e = w.join("Bad"); w.sec(2); const q = g.P[e]; assert(q.gd.col.every((x) => x >= 0 && x <= 15) && q.gd.xp.every((x) => x >= 0)); w.leave(e); w.tick(2) } clean(w)
+})
+test("以前からの人は、これまでの記録から実績と図鑑を引き継ぐ", () => {
+  const { w, g } = town(); w.db.db_Vet = { ytsim_lang: "jp", ytsim_coins: 5, ytsim_subs: 250000, ytsim_videos: 60, ytsim_totalViews: 2e6, ytsim_mats: "[[1,0,1,0]]", ytsim_vlog0: JSON.stringify([[60, 1, 0, 3, 3, 100, 5, 1, 1, 10, 10, 16, 0, 1]]), ytsim_misc: JSON.stringify({ tut: 4 }) }
+  const b = w.join("Vet"); w.sec(3); const p = g.P[b]; assert.strictEqual(p.gd.col[0], 5); assert.strictEqual(p.gd.col[1], 8); assert.strictEqual(p.gd.n.viral, 1); assert(g.featCount(p) >= 8); assert(w.last(b, /まとめて達成/)); assert(p.gd.bank > 0); assert.strictEqual(p.coins, 5); clean(w)
+})
+test("殿堂入り: 100万人から選べ、確認のあと最初に戻り、残す物は残って再生数が増える", () => {
+  const { w, g } = town(); const b = player(w, "Bob"), p = g.P[b]; p.coins = w.players[b].cur.ytcoins = 1e6; w.sec(1); assert.strictEqual(w.buy(b, "gear", "pc"), "ok"); assert.strictEqual(w.buy(b, "gear", "camera"), "ok"); w.sec(1); assert.strictEqual(w.buy(b, "place", "i1"), "ok"); p.misc.pc.cpu = 2; p.games[3] = [1, 1]; p.shields = 3; p.gd.xp[0] = 50; p.totalViews = 5e6; p.videos = 30
+  w.nav(b, /^やりこみ$/, /殿堂入り/); assert.strictEqual(w.click(b, /殿堂入りする/), "off"); p.subs = 1500000; w.sec(2); w.nav(b, /^やりこみ$/, /殿堂入り/, /^殿堂入りする/); assert.strictEqual(p.subs, 1500000, "確認の前は戻らない"); assert.strictEqual(w.click(b, /本当に殿堂入りする/), "ok"); w.sec(2)
+  assert.strictEqual(p.gd.star, 1); assert.strictEqual(p.subs, 0); assert.strictEqual(p.coins, g.CFG.startCoins); assert.strictEqual(p.items.length, 1); assert.strictEqual(p.items[0].lv, 1); assert.strictEqual(p.misc.pc.cpu, 1); assert(p.games[3]); assert.strictEqual(p.shields, 3); assert.strictEqual(p.gd.xp[0], 50); assert.strictEqual(p.totalViews, 5e6); assert(p.gd.best >= 1500000); assert.strictEqual(w.db.db_Bob.ytsim_subs, 0); assert.strictEqual(JSON.parse(w.db.db_Bob.ytsim_goals).star, 1); assert(w.last(b, /殿堂入りしました/)); assert(p.desk && p.desk.lv === 1); w.sec(2); assert(/殿堂入り/.test(JSON.stringify(w.players[b].opt.RightInfoText))); clean(w)
 })
 
 console.log("== 負荷と総合 ==")
