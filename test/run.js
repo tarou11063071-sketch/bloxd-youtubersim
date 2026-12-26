@@ -58,6 +58,28 @@ test("初回は言語選択だけが出て、選ぶまで他のUIは出ない", 
   w.buy(a, "lang", "en"); w.sec(3)
   assert.strictEqual(w.db.db_owner.ytsim_lang, "en"); assert.strictEqual(Object.keys(p.shop).length, 6); assert(!p.open); assert(w.last(a, /!buildworld/)); clean(w)
 })
+test("前にも来た人にも、入るたびに言語選択が出る。前回の言語に印が付き、選び直せる。進行は残る", () => {
+  const { w, g } = town(); w.autoLang = false; w.db.db_Re = { ytsim_lang: "jp", ytsim_subs: 777, ytsim_coins: 50, ytsim_misc: JSON.stringify({ tut: 4 }) }; let b = w.join("Re"); w.sec(4)
+  let W = w.players[b]; assert(!g.P[b].lang && W.open && W.cat === "lang"); assert(/Language|language/.test(JSON.stringify(W.opt.middleTextUpper))); assert.strictEqual([...W.opt.customButtons].map((q) => q.description).join("|"), "日本語（前回）|English"); assert.strictEqual(W.shop.lang.jp.isSelected, true); assert.strictEqual(W.shop.lang.en.isSelected, false); assert.strictEqual(g.P[b].room, -1)
+  w.cb("onPlayerPressedButton", b, "lang_en"); w.sec(3); assert.strictEqual(g.P[b].lang, "en"); assert.strictEqual(g.P[b].subs, 777); assert(!W.open && g.P[b].room >= 0); assert.strictEqual(w.db.db_Re.ytsim_lang, "en"); w.leave(b); w.tick(5)
+  b = w.join("Re"); w.sec(3); W = w.players[b]; assert(!g.P[b].lang); assert.strictEqual([...W.opt.customButtons].map((q) => q.description).join("|"), "日本語|English (last used)"); w.leave(b); w.tick(5); assert.strictEqual(w.db.db_Re.ytsim_lang, "en", "選ばずに出ても消えない"); assert.strictEqual(w.db.db_Re.ytsim_subs, 777)
+  b = w.join("Re"); w.sec(2); w.cb("onPlayerPressedButton", b, "lang_jp"); w.sec(2); w.cb("onPlayerJoin", b, true); w.sec(2); assert.strictEqual(g.P[b].lang, "jp", "リセットでは聞かない"); clean(w)
+})
+test("どれだけ進んだ人でも、1回に渡すデータが実機の上限を超えない", () => {
+  for (const lang of ["jp", "en"]) {
+    const { w, g } = town(); const b = player(w, "Abcdefghijklmnop", lang), p = g.P[b]; p.subs = 98765432; p.coins = 9e9; p.totalViews = 9e10; p.items[0].lv = 5; p.misc.tut = 4
+    for (const q of g.PLAY) for (let r = 0; r < 4; r++) p.mats[q][r] = 99; p.misc.spon = { g: 3, r: 999999, c: 0, exp: w.now + 9e5 }; p.misc.flame = { lost: 999999, until: w.now + 9e5 }; p.misc.collab = { n: "Abcdefghijklmnop" }; p.gd.star = 10; p.gd.bank = 5
+    for (let i = 1; i <= 10; i++) p.games[i] = [1, 1]; for (let i = 0; i < 30; i++) { const v = g.makeVideo(p, { g: 3, x: 1 + (i % 10), r: 3, s: i % 2 ? "long" : "short", hits: 3 }); v.n = 1e5 + i; v.v = 9e8; p.vids.push(v) } p.videos = 1e5 + 30
+    w.chat(b, "!agency create " + (lang === "jp" ? "あいうえおかきくけこさしすせそた" : "Abcdefghijklmnop")); w.sec(4); const r = Object.values(g.AG.rec)[0]; if (r) { for (let i = 0; i < 7; i++) r.m["db_xxxxxxxxxxxxxxxxxxxxxxxx" + i] = { n: "Abcdefghijklmno" + i, s: 98765432 } }
+    w.chat(b, "!lang " + lang); w.sec(2)
+    for (const pg of Object.keys(g.PAGES)) for (const tut of [4, 0, 1, 10, 5, 12, 13, 14]) for (const arg of pg === "video" ? [0, 1, 2, 3, 4, 5, 6].map((k) => ({ n: p.vids[p.vids.length - 1].n, k })) : [null]) {
+      if (/^(work|shoot|game|style|channel)$/.test(pg)) continue
+      if (!p.desk) w.sit(b); const D = p.desk; D.stack = [["home", null, 0, 0]]; D.page = pg; D.arg = arg; D.sel = D.off = 0; p.misc.tut = tut; g.deskShow(p)
+    }
+    p.misc.tut = 4; p.gd.col = p.gd.col.map(() => 15); p.gd.xp = p.gd.xp.map(() => 99999); for (const q of g.PLAY) for (let i = 1; i <= 10; i++) if (g.GENRES[q].home) p.xm[q + ":" + i] = [99, 99, 99, 99]
+    for (const k of ["vlog", "mats", "games", "xmats", "items", "goals", "misc"]) p.dirty.add(k); if (r) g.AG.dirty.add(r.id); w.sec(12); g.flush(p); const M = Object.entries(w.argMax).sort((x, y) => y[1] - x[1]).slice(0, 5); console.log("      " + lang + " 最大 " + M.map((q) => q.join(" ")).join(", ")); assert(M[0][1] < 1600); clean(w)
+  }
+})
 test("ボタンでも選べ、閉じると再表示、!lang で切替", () => {
   const w = makeWorld(); w.boot(); const a = w.join("Bob"); w.sec(3)
   w.players[a].open = false; w.cb("onPlayerToggledShopMenu", a, false); w.sec(5); assert(w.players[a].open)

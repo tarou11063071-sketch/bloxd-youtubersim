@@ -11,7 +11,7 @@ const JP = /[\u3040-\u30FF\u4E00-\u9FFF]/
 function makeWorld(opts = {}) {
   const w = {
     now: opts.now || 1.8e12, tickNo: 0, blocks: new Map(), loaded: new Set(), pending: new Map(), players: {}, meshes: {}, nextId: 1, db: opts.db || {}, lobby: opts.lobby || {}, ownerDbId: "db_owner",
-    violations: [], logs: [], msgs: {}, ctx: null, failDb: false, maxMesh: 400, budget: Infinity, calls: 0, texts: []
+    violations: [], logs: [], msgs: {}, ctx: null, failDb: false, maxMesh: 400, budget: Infinity, calls: 0, autoLang: true, argMax: {}, texts: []
   }
   const bad = (m) => { w.violations.push(m); throw new Error("VIOLATION " + m) }
   const isEnt = (e) => w.players[e] || w.meshes[e]
@@ -167,7 +167,10 @@ function makeWorld(opts = {}) {
       if (k !== "log" && !F.api[k]) return () => bad("API method does not exist: " + String(k))
       const f = impl[k]
       if (!f) return () => bad("mock has no " + String(k))
-      return (...a) => { w.calls++; if (w.chaos && k !== "log" && w.random() < w.chaos) throw new Error("chaos"); if (k !== "log" && a.length > F.api[k].length) bad("too many args for " + k); return f(...a) }
+      return (...a) => { w.calls++; if (w.chaos && k !== "log" && w.random() < w.chaos) throw new Error("chaos"); if (k !== "log" && a.length > F.api[k].length) bad("too many args for " + k)
+        /* 実機は大きすぎる引数で「InternalError: Argument too large」になる（try / catch で受けられない）。上限は非公開なので、動いていた大きさの内側で見張る */
+        if (k !== "log") for (const x of a) if (x !== null && (typeof x === "object" || typeof x === "string")) { const n = Buffer.byteLength(JSON.stringify(x)); if (n > (w.argMax[k] || (w.argMax[k] = 0))) w.argMax[k] = n; if (n > 1600) bad("Argument too large: " + k + " " + n) }
+        return f(...a) }
     }
   })
   w.boot = (seed = 1) => {
@@ -189,6 +192,8 @@ function makeWorld(opts = {}) {
       w.now += 50; w.tickNo++; w.calls = 0
       for (const [c, t] of w.pending) if (t <= w.tickNo) { w.loaded.add(c); w.pending.delete(c) }
       w.cb("tick", 50)
+      /* 前にも来た人は、入った時の言語選択で前回と同じ言語を押す */
+      if (w.autoLang) for (const id in w.players) { const p = w.g && w.g.P[id]; if (p && p.loaded && !p.lang && p.oldLang) w.cb("onPlayerPressedButton", id, "lang_" + p.oldLang) }
       const l = w.later; w.later = []; l.forEach((f) => f())
       if (w.auto) for (const id in w.players) { const p = w.players[id]; if (p.qte && w.tickNo % 4 === 0) { const q = p.qte, r = w.auto(q, id); if (r === null) continue; p.qte = null; w.cb("onPlayerFinishQTE", id, q.id, r) } }
     }
@@ -245,7 +250,7 @@ function makeWorld(opts = {}) {
     throw new Error("ページを送っても出ない " + re)
   }
   w.nav = (id, ...res) => { w.sit(id); w.tick(6); const p = w.g.P[id]; while (p.desk && p.desk.stack.length) w.press(id, p.desk.ui.find((x) => x.k === "back")); let r; for (const q of res) r = w.click(id, q); return r }
-  w.lines = (id, e) => { const v = w.meshes[e].seen[id] && w.meshes[e].seen[id].multilineTextBox, L = [[]]; if (!v) return []; for (const q of v.content) if (q.str === "\n") L.push([]); else L[L.length - 1].push(q); return L }
+  w.lines = (id, e) => { const v = w.meshes[e].seen[id] && w.meshes[e].seen[id].multilineTextBox, L = [[]]; if (!v) return []; for (const q of v.content) { if (q.icon) { L[L.length - 1].push(q); continue } q.str.split("\n").forEach((x, i) => { if (i) L.push([]); if (x) L[L.length - 1].push(Object.assign({}, q, { str: x })) }) } return L }
   w.body = (id) => { const D = w.g.P[id].desk; w.g.deskShow(w.g.P[id]); return w.lines(id, D.fix.title.e).concat(w.lines(id, D.text.e)).map((l) => l.map((q) => q.str || "").join("").trim()).filter(Boolean).join("\n") }
   /* 本体の描き方をまねて、画面のどこに出るかを求める。値は、カメラの中心からの角度の正接（右と上が正）。
      箱は座標が底の中心。文字の板は見る人から見て右に 0.6 + 幅の半分ずれ、上端が +2.1、1px = 1/320 ブロック */

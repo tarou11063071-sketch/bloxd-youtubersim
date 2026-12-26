@@ -1573,18 +1573,36 @@ function uiPad(wide, high) {
   const n = need / c - 30, k = Math.max(0, Math.floor(inner / (0.6 * n)) - 1), sp = (m, x) => st(" ".repeat(m), "#FFFFFF", +x.toFixed(3)), line = (k ? [sp(k, n)] : []).concat(sp(2, (inner - k * 0.6 * n) / 1.2))
   return { wide: W1 - 0.5, lines: Array(c).fill(line) }
 }
+/* 1回の api に渡すデータが大きすぎると、本体が「InternalError: Argument too large」を出す。このエラーは try / catch で受けられず、その tick の残りが全部止まる。
+   上限は公開されていないので、実機で動いていた大きさ（約1,680バイト）より小さく抑える */
+const ARG_MAX = 1500
+const bytes = (o) => { const s = JSON.stringify(o); let n = 0; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); n += c < 128 ? 1 : c < 2048 ? 2 : 3 } return n }
+/* 文字の部品をまとめて小さくする。同じ見た目の続きは1つの文字列に、改行は前の文字の後ろに付ける */
+function pack(list) {
+  const out = []
+  for (const q of list) {
+    const b = out[out.length - 1]
+    if (b && b.str !== undefined && q.str !== undefined && (q.str === "\n" || JSON.stringify(b.style) === JSON.stringify(q.style))) b.str += q.str
+    else out.push(Object.assign({}, q))
+  }
+  return out
+}
+/* 行の間に改行を入れて1つにする */
+const joinLines = (lines) => pack(lines.flatMap((l, i) => (i < lines.length - 1 ? l.concat(st("\n", "#FFFFFF", 10)) : l)))
 /* 画面に文字を出す。left / top は画面の中心から見た位置(px)で、文字の左端と、文字の板の上端（1行目はその 22px 下）。lines は [部品の配列, ...] で、null なら消す。
    文字の板は「対象の右 0.6 ブロック、上端が対象の 2.1 ブロック上」に、見る人から見て真横に出る。その分を逆算して対象を置く */
 function uiPut(p, q, lines, left, top, bg) {
   const D = p.desk, key = lines ? JSON.stringify([lines, left, top]) : "", size = (a) => parseFloat(a.style.fontSize)
   if (key === q.key) return true
   if (!lines) { if (did("setOtherEntitySetting", p.id, q.e, "multilineTextBox", null)) q.key = key; return }
+  while (lines.length > 1 && bytes(joinLines(lines)) > ARG_MAX - 250) lines = lines.slice(0, -1)     /* 250 は、下で足す空白の行と設定の分 */
   let wide = Math.max(...lines.map((l) => l.reduce((n, a) => n + size(a) * (a.icon ? 1 : uiLen(a.str)), 0))) + 90
   if (!bg) { const F = uiPad(wide, lines.reduce((n, l) => n + Math.max(...l.map(size)) + 30, 22)); lines = lines.concat(F.lines); wide = F.wide }     /* 背景のある板は大きさが見えるので、そのまま */
   const x = (left - 15 + wide / 2) / 320, far = Math.hypot(x, UI_Z), k = 0.6 + wide / 640, a = Math.atan2(x, UI_Z) - Math.asin(Math.min(0.95, k / far)), d = Math.sqrt(Math.max(0.1, far * far - k * k))
-  const content = lines.flatMap((l, i) => (i < lines.length - 1 ? l.concat(st("\n", "#FFFFFF", 10)) : l))
-  if (moveMesh(q.e, D.at(d * Math.sin(a), D.y + top / 320 - 2.1 + W.pcText[0], D.cam + d * Math.cos(a)), 0.001)
-    && did("setOtherEntitySetting", p.id, q.e, "multilineTextBox", { content, backgroundColor: bg || "rgba(0, 0, 0, 0)", animateIn: false, visibleThroughWalls: true })) q.key = key
+  const content = joinLines(lines)
+  q.key = key     /* 先に済みにしておく。送信の途中で止められても、毎 tick 同じ所で止まり続けないように */
+  if (!(moveMesh(q.e, D.at(d * Math.sin(a), D.y + top / 320 - 2.1 + W.pcText[0], D.cam + d * Math.cos(a)), 0.001)
+    && did("setOtherEntitySetting", p.id, q.e, "multilineTextBox", { content, backgroundColor: bg || "rgba(0, 0, 0, 0)", animateIn: false, visibleThroughWalls: true }))) q.key = null
 }
 /* 今のページを組み立てて画面へ反映する。変わった部分だけ送る */
 function deskShow(p) {
@@ -2720,8 +2738,8 @@ function tickShop(p) {
 const btn = (image, title, description, button, more) => Object.assign({ image, customTitle: title, description, buyButtonText: button, canBuy: true }, more)
 const SHOP = {
   lang: (p) => [
-    ["jp", btn("comment-dots", "日本語", "表示を日本語にします", "日本語にする", { isSelected: p.lang === "jp", sortPriority: 2 })],
-    ["en", btn("globe", "English", "Show everything in English", "Use English", { isSelected: p.lang === "en", sortPriority: 1 })]
+    ["jp", btn("comment-dots", "日本語", "表示を日本語にします", "日本語にする", { isSelected: (p.lang || p.oldLang) === "jp", sortPriority: 2 })],
+    ["en", btn("globe", "English", "Show everything in English", "Use English", { isSelected: (p.lang || p.oldLang) === "en", sortPriority: 1 })]
   ],
   gear: (p) => shopItems(p, "gear"),
   furn: (p) => shopItems(p, "furn"),
@@ -2815,7 +2833,7 @@ function handleBuy(p, cat, key, input) {
 
 /* ============================ HUD・ランキング ============================ */
 function hud(p, now) {
-  const T = (a, b) => t(p.id, a, b), L = [], g = trendAt(now), r = agOf(p), row = (k, v, c) => { L.push(st(k + ": ", "#AAAAAA", 13)); L.push(st(v + "\n", c || "#FFFFFF", 13, "700")) }
+  const T = (a, b) => t(p.id, a, b), L = [], g = trendAt(now), r = agOf(p), row = (k, v, c) => L.push(st(k + ": " + v + "\n", c || "#FFFFFF", 13))     /* 1行を1つの部品にして、データを小さくする */
   L.push(st("YOUTUBER SIM\n", "#FF4444", 17, "700"))
   row(T("登録者", "Subs"), fmt(p, p.subs - hidden(p, "subs")) + T("人", ""), "#FFD700")
   row(T("コイン", "Coins"), fmt(p, p.coins - hidden(p, "coins")), "#FFB347")
@@ -2823,7 +2841,8 @@ function hud(p, now) {
   row(T("トレンド", "Trend"), gName(p, g) + " x2.0 (" + clock(trendLeft(now)) + ")", GENRES[g].color)
   const tot = (g) => [0, 1, 2, 3].map((j) => p.mats[g][j] + xList(g).reduce((a, _, i) => a + matRow(p, g, i + 1)[j], 0)), have = PLAY.map((g) => [g, tot(g)]).filter((x) => x[1].some((n) => n))     /* 持っている物だけ出す */
   L.push(st(T("素材", "Footage") + ": " + (have.length ? "" : T("なし", "None")) + "\n", "#AAAAAA", 13))
-  for (const [k, m] of have) L.push(st("  " + gName(p, k) + " " + m.map((n, j) => (n ? RARES[j].n + n : "")).filter(Boolean).join(" ") + "\n", GENRES[k].color, 12))
+  for (const [k, m] of have.slice(0, 5)) L.push(st("  " + gName(p, k) + " " + m.map((n, j) => (n ? RARES[j].n + n : "")).filter(Boolean).join(" ") + "\n", "#CFE8FF", 12))
+  if (have.length > 5) L.push(st(T("  ほか " + (have.length - 5) + " ジャンル（PCの動画編集で見られます）", "  +" + (have.length - 5) + " more kinds (see Video editor)") + "\n", "#CFE8FF", 12))
   const s = p.misc.spon
   row(T("企業案件", "Sponsor"), s ? gName(p, s.g) + " +" + fmt(p, s.r) + " (" + clock(s.exp - now) + ")" : T("なし", "None"), s ? "#7CFC8A" : null)
   row(T("部屋", "Room"), p.room >= 0 ? "No." + (p.room + 1) : T("空き待ち", "Waiting"))
@@ -2833,7 +2852,7 @@ function hud(p, now) {
   if (p.misc.collab) row(T("コラボ", "Collab"), p.misc.collab.n + " +50%", "#FF9BD2")
   if (p.misc.flame) row(T("炎上中", "Backlash"), T("PCで謝罪 ", "Apologize at PC ") + clock(p.misc.flame.until - now), "#FF6666")
   const key = JSON.stringify(L)
-  if (key !== p.hudKey) { p.hudKey = key; call("setClientOption", p.id, "RightInfoText", L) }
+  if (key !== p.hudKey) { p.hudKey = key; call("setClientOption", p.id, "RightInfoText", pack(L)) }
 }
 function leaderCols(p) {
   const T = (a, b) => t(p.id, a, b)
@@ -2867,10 +2886,10 @@ function showVideos(p) {
 }
 
 /* ============================ 参加・言語・チュートリアル ============================ */
-function join(id) {
+function join(id, keepLang) {
   if (P[id]) return
   const p = {
-    id, db: String(call("getPlayerDbId", id) || id), name: String(call("getEntityName", id) || "Player"), lang: null, loaded: false, tries: 0, nextLoad: 0,
+    id, keepLang: !!keepLang, oldLang: null, db: String(call("getPlayerDbId", id) || id), name: String(call("getEntityName", id) || "Player"), lang: null, loaded: false, tries: 0, nextLoad: 0,
     room: -1, subs: 0, coins: 0, totalViews: 0, videos: 0, shields: 0, mats: newMats(), xm: {}, games: { 1: [0, 0] }, desk: null, holdAt: 0, items: [], vids: [], misc: {}, gd: newGoals(), ag: null,
     dirty: new Set(), dirtyAt: 0, vlogLast: {}, shop: {}, catLang: {}, shopDirty: new Set(), shopOpen: false, cd: {}, run: null, edit: null, live: null, rev: null, qte: null, req: null,
     pc: { st: "off", away: 0 }, job: null, nextSpon: nowMs() + rnd(45, 90) * 1000, lastAct: 0, clickLock: 0, lowerEnd: 0
@@ -2892,14 +2911,18 @@ function tryLoad(p) {
   }
   if (p.isNew && !p.noSave) mark(p, "coins", "items", "misc", "goals")
   dirtyShop(p, "lang")
+  /* 入るたびに言語を選んでもらう。前に選んだ言語は印を付けて出す。ゲームのリセットで入り直した時だけは聞かない */
+  p.oldLang = p.lang
+  if (!p.keepLang) p.lang = null
   if (!p.lang) { if (W.ready) warp(p, mid(CFG.town.spawn), CFG.town.look); return askLang(p) }
   enter(p)
 }
-/* 初回だけの言語選択。ショップ・ボタン(J/K)・チャットのどれでも選べる */
+/* 最初の言語選択。ショップ・ボタン(J/K)・チャットのどれでも選べる */
 function askLang(p) {
+  const last = (l) => (p.oldLang === l ? (l === "jp" ? "（前回）" : " (last used)") : "")
   call("setClientOption", p.id, "middleTextUpper", [st("言語を選んでください / Choose your language", "#FFFFFF", 24, "700")])
   call("setClientOption", p.id, "customButtons", [
-    { id: "lang_jp", icon: "comment-dots", keycode: "KeyJ", description: "日本語" }, { id: "lang_en", icon: "globe", keycode: "KeyK", description: "English" }
+    { id: "lang_jp", icon: "comment-dots", keycode: "KeyJ", description: "日本語" + last("jp") }, { id: "lang_en", icon: "globe", keycode: "KeyK", description: "English" + last("en") }
   ])
   call("sendMessage", p.id, "[J] 日本語 / [K] English   (!lang jp / !lang en)", { color: "#FFD700" })
   laterFor(p, 1200, () => { if (!p.lang) call("openShop", p.id, false, "lang") })
@@ -3762,7 +3785,7 @@ function tickPlayer(p, now, n) {
 
 /* ============================ Bloxd コールバック ============================ */
 tick = guard("tick", mainTick)
-onPlayerJoin = guard("join", (id, fromGameReset) => { if (fromGameReset && P[id]) leave(id); join(id) })
+onPlayerJoin = guard("join", (id, fromGameReset) => { const keep = !!(fromGameReset && P[id] && P[id].lang); if (fromGameReset && P[id]) leave(id); join(id, keep) })
 onPlayerLeave = guard("leave", (id) => leave(id))
 onPlayerChat = guard("chat", (id, msg) => {
   const p = P[id]
