@@ -1505,10 +1505,13 @@ function openDesk(p) {
   const T = (a, b) => t(p.id, a, b)
   call("setClientOption", p.id, "customButtons", [
     { id: "pc_up", icon: "caret-up", keycode: "KeyU", description: T("上へ", "Up") }, { id: "pc_down", icon: "caret-down", keycode: "KeyK", description: T("下へ", "Down") }, { id: "pc_ok", icon: "check", keycode: "KeyL", description: T("決定", "Select") },
-    { id: "pc_back", icon: "arrow-left", keycode: "KeyJ", description: T("戻る", "Back") }, { id: "pc_exit", icon: "door-open", keycode: "KeyH", description: T("席を立つ", "Leave") }
+    { id: "pc_back", icon: "arrow-left", keycode: "KeyJ", description: T("戻る", "Back") }, { id: "pc_exit", icon: "door-open", keycode: "KeyH", description: T("席を立つ", "Leave") },
+    { id: "pc_next", icon: "arrow-right", keycode: "KeyY", description: T("おまかせで進む", "Do next step") }
   ])
   sound(p, "uiClick")
   if (!p.misc.pcHelp) { p.misc.pcHelp = 1; mark(p, "misc"); say(p, "画面のボタンをクリック（スマホはタップ）で選べます。キーは U 上 / K 下 / L 決定 / J 戻る / H 席を立つ", "Click (or tap) the buttons on the screen. Keys: U up / K down / L select / J back / H leave", "#9FE0FF") }
+  if (p.navTo && nowMs() < p.navTo.end) { D.stack = [["home", null, 0, 0]]; D.page = p.navTo.page; D.arg = p.navTo.arg }
+  p.navTo = null
   deskShow(p)
   pcSync(r)
 }
@@ -1630,7 +1633,7 @@ function deskShow(p) {
     if (ok) D.mode = mode
   }
   const app = APPS[PAGE_APP[D.page] || D.page] || APPS.system
-  const goal = tutOn(p) ? tutGoal(p) : null, lit = goal && goal.hl && Math.floor(nowMs() / 1000) % 2 === 0 ? goal.hl : null     /* チュートリアルで押すボタンは1秒ごとに点滅する */
+  const goal = navGoal(p), lit = goal && goal.hl && Math.floor(nowMs() / 1000) % 2 === 0 ? goal.hl : null     /* チュートリアルで押すボタンは1秒ごとに点滅する */
   for (const x of D.ui) {
     const slot = x.k === "row" ? x.i : home && x.k === "next" ? 7 : -1, q = slot >= 0 ? D.items[D.off + slot] : null, on = q && D.off + x.i === D.sel, R = x.rect
     let c = UI_COLOR.nav, show = !!R, a = "", b = "", i = null
@@ -1735,7 +1738,7 @@ function deskInput(p, b, i) {
   else if (b === "next") { sound(p, "uiClick", 0.5); if (D.more) { D.off = D.off + 7 < n ? D.off + 7 : 0; D.sel = D.off } else deskHome(p) }
   else if ((b === "up" || b === "down") && n) { D.sel = (D.sel + (b === "up" ? n - 1 : 1)) % n; D.off = Math.floor(D.sel / D.per) * D.per }
   if (p.desk) deskShow(p)
-  if (tutOn(p)) tutShow(p)
+  tutShow(p)
 }
 /* 席を離れた・PCを動かした・PCを強化した時の後始末と、1秒ごとの表示更新 */
 function tickDesk(p, n) {
@@ -2832,23 +2835,24 @@ function handleBuy(p, cat, key, input) {
 }
 
 /* ============================ HUD・ランキング ============================ */
+/* 次の目標。[登録者数, 起きること] */
+const STEPS = [[100, "企業案件", "sponsors"], [1000, "1,000人達成", "1,000 subs"], [10000, "ライブ配信", "live streams"], [100000, "銀の盾", "Silver Award"], [1000000, "金の盾と殿堂入り", "Gold Award"], [10000000, "ダイヤの盾", "Diamond Award"]]
 function hud(p, now) {
   const T = (a, b) => t(p.id, a, b), L = [], g = trendAt(now), r = agOf(p), row = (k, v, c) => L.push(st(k + ": " + v + "\n", c || "#FFFFFF", 13))     /* 1行を1つの部品にして、データを小さくする */
   L.push(st("YOUTUBER SIM\n", "#FF4444", 17, "700"))
   row(T("登録者", "Subs"), fmt(p, p.subs - hidden(p, "subs")) + T("人", ""), "#FFD700")
+  const shown = p.subs - hidden(p, "subs"), S = STEPS.findIndex((x) => shown < x[0]), to = STEPS[S]
+  if (to) { const lo = S ? STEPS[S - 1][0] : 0, k = Math.floor((shown - lo) / (to[0] - lo) * 12); L.push(st("|".repeat(k) + ".".repeat(12 - k) + " " + T("あと" + fmt(p, to[0] - shown) + "人で" + to[1], fmt(p, to[0] - shown) + " to " + to[2]) + "\n", "#7CFC8A", 13)) }
   row(T("コイン", "Coins"), fmt(p, p.coins - hidden(p, "coins")), "#FFB347")
   row(T("事務所", "Agency"), r ? r.n + (agencyBonus(p) ? " +15%" : "") : T("なし", "None"))
   row(T("トレンド", "Trend"), gName(p, g) + " x2.0 (" + clock(trendLeft(now)) + ")", GENRES[g].color)
   const tot = (g) => [0, 1, 2, 3].map((j) => p.mats[g][j] + xList(g).reduce((a, _, i) => a + matRow(p, g, i + 1)[j], 0)), have = PLAY.map((g) => [g, tot(g)]).filter((x) => x[1].some((n) => n))     /* 持っている物だけ出す */
   L.push(st(T("素材", "Footage") + ": " + (have.length ? "" : T("なし", "None")) + "\n", "#AAAAAA", 13))
-  for (const [k, m] of have.slice(0, 5)) L.push(st("  " + gName(p, k) + " " + m.map((n, j) => (n ? RARES[j].n + n : "")).filter(Boolean).join(" ") + "\n", "#CFE8FF", 12))
-  if (have.length > 5) L.push(st(T("  ほか " + (have.length - 5) + " ジャンル（PCの動画編集で見られます）", "  +" + (have.length - 5) + " more kinds (see Video editor)") + "\n", "#CFE8FF", 12))
+  for (const [k, m] of have.slice(0, 3)) L.push(st("  " + gName(p, k) + " " + m.map((n, j) => (n ? RARES[j].n + n : "")).filter(Boolean).join(" ") + "\n", "#CFE8FF", 12))
+  if (have.length > 3) L.push(st(T("  ほか " + (have.length - 3) + " ジャンル（PCの動画編集で見られます）", "  +" + (have.length - 3) + " more kinds (see Video editor)") + "\n", "#CFE8FF", 12))
   const s = p.misc.spon
   row(T("企業案件", "Sponsor"), s ? gName(p, s.g) + " +" + fmt(p, s.r) + " (" + clock(s.exp - now) + ")" : T("なし", "None"), s ? "#7CFC8A" : null)
   row(T("部屋", "Room"), p.room >= 0 ? "No." + (p.room + 1) : T("空き待ち", "Waiting"))
-  if (p.gd.star) row(T("殿堂入り", "Hall of Fame"), p.gd.star + T("回", "x"), "#FFD700")
-  row(T("称号", "Rank"), rankName(p), "#C58BFF")
-  row(T("今日の目標", "Daily goals"), p.gd.dp.filter((x) => x < 0).length + "/3" + (p.gd.bank ? T("  報酬あり", "  reward") : ""), p.gd.bank ? "#7CFC8A" : null)
   if (p.misc.collab) row(T("コラボ", "Collab"), p.misc.collab.n + " +50%", "#FF9BD2")
   if (p.misc.flame) row(T("炎上中", "Backlash"), T("PCで謝罪 ", "Apologize at PC ") + clock(p.misc.flame.until - now), "#FF6666")
   const key = JSON.stringify(L)
@@ -2938,11 +2942,14 @@ function setLang(p, l) {
   say(p, "言語を日本語に変更しました", "Language set to English", "#7CFC8A")
 }
 function mainButtons(p) {
+  p.solo = Object.keys(P).length < 2
   const T = (a, b) => t(p.id, a, b)
   call("setClientOption", p.id, "customButtons", [
     { id: "home", icon: "house", keycode: "KeyH", description: T("自分の部屋へ", "My room") }, { id: "town", icon: "store", keycode: "KeyJ", description: T("街へ", "Town") },
-    { id: "collab", icon: "user-group", keycode: "KeyK", description: T("コラボ申込", "Collab") }, { id: "menu", icon: "shopping-cart", keycode: "KeyL", description: T("メニュー", "Menu") }
-  ].concat(tutOn(p) ? [{ id: "next", icon: "comment-dots", keycode: "KeyY", description: T("次の説明", "Next tip") }, { id: "skip", icon: "xmark", keycode: "KeyU", description: T("説明を終了", "Skip tutorial") }] : []))
+    { id: "menu", icon: "shopping-cart", keycode: "KeyL", description: T("買い物・配置", "Shop and place") }
+  ].concat(p.solo ? [] : { id: "collab", icon: "user-group", keycode: "KeyK", description: T("近くの人とコラボ", "Collab nearby") },     /* 1人の時は使えないので出さない */
+    { id: "next", icon: "arrow-right", keycode: "KeyY", description: tutOn(p) ? T("次の説明・おまかせ", "Next tip / do it") : T("おまかせで進む", "Do next step") },
+    tutOn(p) ? { id: "skip", icon: "xmark", keycode: "KeyU", description: T("説明を終了", "Skip tutorial") } : []))
 }
 function setupUi(p) {
   closeDesk(p)
@@ -3003,7 +3010,7 @@ const TUT_TALK = {
     ["1つ目は「ゲーム」です。好きなゲームを買って、実況動画を撮れます", "The first is Games. Buy games you like and record playthroughs"]],
   14: [["2つ目は「PCの管理」です。パソコンを強くすると、撮影も編集も楽になります", "The second is System. A stronger PC makes filming and editing easier"]]
 }
-const TUT_LAST = [["これで基本は全部です。ここからは自由に進めてください", "That covers the basics. From here on, play however you like"],
+const TUT_LAST = [["これで基本は全部です。迷った時は、画面の上の「次にやること」を見て、Y を押せば進みます", "That covers the basics. Not sure what to do? Look at Next at the top and press Y"],
   ["登録者100人から企業案件が届き、1万人でライブ配信ができます。炎上した時は「受信メール」から謝りましょう", "Sponsors write to you from 100 subs, and live streams unlock at 10,000. If there is a backlash, apologize from Mail"],
   ["近くの人とは K でコラボ、メニューの「事務所」では仲間を集められます。どちらも動画が伸びます", "Press K near someone to collab, or team up in Agency in the menu. Both help your videos grow"],
   ["まずは登録者10万人の銀の盾が目標です。応援しています", "Your first big goal is the Silver Award at 100,000 subs. I'm cheering for you"]]
@@ -3022,9 +3029,9 @@ function tutGoal(p) {
   const sit = () => {
     const pc = pcItem(p)
     if (p.pc.st === "boot") return G("パソコンの起動を待つ（数秒）", "Wait a few seconds for your PC to start")
-    if (!home) return G("H キーで自分の部屋に帰る", "Press H to go to your room")
+    if (!home) return G("H キーで自分の部屋に帰る", "Press H to go to your room", { go: () => goHome(p) })
     if (!pc) return G("L キーのメニューの「配置」で、PCを部屋に置く", "Press L, open Place and put your PC in the room")
-    return G("矢印の先のPCを右クリック（スマホはタップ）して座る", "Right-click (or tap) the PC at the arrow to sit down", { to: [roomRel(p.room, pc.u, 1, Math.max(1, pc.v - 1)), roomRel(p.room, pc.u, 2, pc.v)] })
+    return G("矢印の先のPCを右クリック（スマホはタップ）して座る", "Right-click (or tap) the PC at the arrow to sit down", { go: () => goDesk(p), to: [roomRel(p.room, pc.u, 1, Math.max(1, pc.v - 1)), roomRel(p.room, pc.u, 2, pc.v)] })
   }
   const how = (i, k) => G("ミニゲーム " + (i + 1) + "/3: " + TUT_HOW[k][0], "Mini game " + (i + 1) + "/3: " + TUT_HOW[k][1])
   const running = () => (R.k === "home" ? how(Math.min(2, R.i), R.steps[Math.min(2, R.i)][0]) : R.k === "gaming" ? how(Math.min(2, R.stage), ["mash", "beat", "stop"][Math.min(2, R.stage)]) : G("ロケ地の案内どおりに撮影する", "Follow the steps at this filming spot"))
@@ -3050,6 +3057,43 @@ function tutGoal(p) {
     if (at === "style") return long ? G("点滅している「長尺動画を作る」を押す", "Press the blinking Make a long video", { hl: (q) => q.i === "film", tip: [["サムネイルは下の3つから選べます。押すと切り替わります", "Pick a thumbnail from the 3 below. Press one to switch"], ["派手はバズりやすく、釣りタイトルは再生数が多い代わりに炎上しやすくなります", "Flashy goes viral more. Clickbait gets more views but risks a backlash"], ["長尺はコインが多くもらえます", "Long videos pay more coins"]] })
       : G("点滅している「ショート動画を作る」を押す", "Press the blinking Make a Short", { hl: (q) => q.i === "mobile-screen-button", tip: [["ショートは早くできて、登録者が増えやすい動画です", "Shorts are quick to make and good for subs"], ["次の画面で編集を3回します。成功した数で品質が C、B、A、S に決まります", "Next come 3 edits. Your hits decide the quality: C, B, A or S"], ["品質Sなら再生数は2.4倍です", "Quality S gets 2.4 times the views"]] })
     return back()
+  }
+  /* チュートリアルのあとの「次にやること」。go は、おまかせボタン(Y)を押した時にすること */
+  if (!tutOn(p)) {
+    const T = (a, b) => t(p.id, a, b), owned = p.room >= 0, plain = (g) => { if (g) g.tip = null; return g }, desk = (page, arg) => () => goDesk(p, page, arg)
+    if (p.edit) return make(false)
+    if (R) return R.k === "home" || R.k === "gaming" ? running() : null     /* ほかのロケ地は、それぞれの案内が出る */
+    if (p.live || p.rev || p.pc.st === "boot") return null
+    if (p.gd.bank) {
+      if (!D) return G("たまった報酬 " + comma(p.gd.bank) + " コインを受け取る", "Collect your " + comma(p.gd.bank) + " coin reward", { go: () => claimGoals(p) })
+      if (at === "goals") return G("「報酬を受け取る」を押す", "Press Collect rewards", { hl: (q) => q.i === "gift" })
+    }
+    const it = !D && owned ? p.items.find((x) => x.u == null && x.t !== "pc" && freeSlots(p, x).length) : null
+    if (it) return G("買った「" + ITEMS[it.t].jp + "」を部屋に置く", "Put your " + ITEMS[it.t].en + " in the room", { go: () => { if (!inRoom(p, p.room)) goHome(p); placeItem(p, it, "auto") } })
+    const mats = owned && !p.job ? matList(p) : [], g = trendAt(nowMs())
+    if (mats.length) {
+      const m = mats.find((x) => x[0] === g) || mats[0]     /* トレンドの素材、なければ一番珍しい素材 */
+      if (!D) return G("撮った素材を編集して、動画にする", "Turn your footage into a video", { go: desk("edit") })
+      if (at === "home") return plain(app("edit", "動画編集", "Video editor"))
+      if (at === "edit") return G("光っている素材が今のおすすめ", "The blinking footage is the best pick now", { hl: (q) => !!q.go && q.go[0] === "style" && q.go[1].join() === m.join() })
+      if (at === "style") return G("「ショート」は登録者、「長尺」はコインが増えやすい", "Shorts bring subs, long videos bring coins", { hl: (q) => q.i === "mobile-screen-button" || q.i === "film" })
+    }
+    if (!D && p.videos && p.videos % 3 === 0 && p.navBuy !== p.videos) {
+      const k = Object.keys(ITEMS).filter((x) => (x === "pc" ? pcItem(p) && pcItem(p).lv < 5 : p.items.filter((q) => q.t === x).length < ITEMS[x].max) && priceOf(p, x) <= p.coins).sort((a, b) => priceOf(p, a) - priceOf(p, b))[0]
+      if (k) return G("コインで機材や家具を買って、動画を伸ばす", "Spend coins on gear to grow faster", { go: () => { p.navBuy = p.videos; call("openShop", p.id, false, ITEMS[k].cat || "gear") } })
+    }
+    const inHome = owned && GENRES[g].home && !homeBlock(p, g, 1), h = inHome ? g : TALK
+    if (owned && (inHome || GENRES[g].home)) {
+      if (!D) return G("部屋で「" + GENRES[h].jp + "」を撮影する" + (inHome ? "（トレンドで再生数2倍）" : ""), "Film " + GENRES[h].en + " in your room" + (inHome ? " (trending: 2x views)" : ""), { go: desk("shoot", h) })
+      if (at === "home") return plain(app("studio", "おうち撮影", "Home studio"))
+      if (at === "studio") return G("光っている「" + GENRES[h].jp + "」を押す", "Press the blinking " + GENRES[h].en, { hl: (q) => !!q.go && q.go[1] === h })
+      if (at === "shoot" && D.arg === h) return G("好きな内容を選ぶと、撮影が始まる", "Pick any one to start filming", { hl: (q) => !!q.run && !q.off })
+      return null
+    }
+    if (GENRES[g].home || (D && at !== "home")) return null
+    const S = CFG.spots[GENRES[g].k], go = S.start || S.rod || [S.cabinets[0], 1, S.cabZ + 1], pos = call("getPosition", p.id), m = mid(go), tp0 = mid(S.tp)
+    if (!D && pos && Math.min(Math.hypot(pos[0] - m[0], pos[2] - m[2]), Math.hypot(pos[0] - tp0[0], pos[2] - tp0[2])) < 14) return G("矢印の先を右クリック（タップ）して、撮影を始める", "Right-click (or tap) at the arrow to start filming", { to: [go, S.cabinets ? [go[0], 2, S.cabZ] : go] })
+    return G("「" + GENRES[g].place[0] + "」へ撮影に行く（トレンドで再生数2倍）", "Go film at the " + GENRES[g].place[1] + " (trending: 2x views)", { hl: "back", go: () => { closeDesk(p); goSpot(p, g) } })
   }
   if (n === 0) return p.edit || p.job || p.rev ? make(false) : film()
   if (n === 1) return make(false)
@@ -3093,6 +3137,33 @@ function tutGoal(p) {
   }
   return null
 }
+/* 今出す案内。チュートリアルのあとは、!guide で消せる */
+function navGoal(p) { return p.lang && W.ready && (tutOn(p) || !p.misc.navOff) ? tutGoal(p) : null }
+/* PCへ移動して座り、使うページを開く。電源が切れていれば、起動してから開く */
+function goDesk(p, page, arg) {
+  if (p.desk || p.run || busy(p) || p.pc.st === "boot") return
+  if (p.room < 0 || !inRoom(p, p.room)) goHome(p)
+  const it = pcItem(p)
+  if (p.room < 0 || !it) return
+  warp(p, mid(roomRel(p.room, it.u, 1, Math.max(1, it.v - 2))))
+  p.navTo = page ? { page, arg: arg === undefined ? null : arg, end: nowMs() + 15000 } : null
+  withPc(p, () => openDesk(p))
+}
+/* おまかせボタン。会話中は次の説明へ、それ以外は「次にやること」を代わりに進める */
+function navNext(p) {
+  if (nowMs() < (p.navAt || 0) || p.qte) return
+  p.navAt = nowMs() + 400
+  if (p.talkQ && !p.desk) return talkNext(p)
+  const g = navGoal(p), D = p.desk
+  if (!g) return say(p, "今はそのまま進めてください", "Just keep going for now", "#BBBBBB")
+  if (g.go) { g.go(); return tutShow(p) }
+  if (D && g.hl === "back") return deskInput(p, "back")
+  if (D && g.hl) {
+    const i = D.items.findIndex((q) => !q.off && g.hl(q))
+    if (i >= 0) { D.sel = i; D.off = Math.floor(i / D.per) * D.per; return deskInput(p, "ok") }
+  }
+  say(p, t(p.id, g.jp, g.en), t(p.id, g.jp, g.en), "#7CFC8A")
+}
 /* 画面の上の「今やること」と矢印を、変わった時だけ送る */
 function tutShow(p) {
   const on = tutOn(p) && p.lang && W.ready
@@ -3103,10 +3174,10 @@ function tutShow(p) {
   const V = p.tutRead
   if (V && (!on || p.misc.tut !== V.n)) p.tutRead = null
   else if (V && (p.desk ? p.desk.page : "") !== V.at) { p.tutRead = null; return setTut(p, V.n, V.to) }
-  const g = on ? tutGoal(p) : null, key = g ? p.lang + p.misc.tut + g.jp + (g.to ? g.to.join() : "") : ""
+  const g = navGoal(p), key = g ? p.lang + p.misc.tut + g.jp + (g.to ? g.to.join() : "") : ""
   if (g && g.leave !== undefined) p.tutRead = { n: p.misc.tut, at: p.desk.page, to: g.leave }
   if (key === (p.tutKey || "")) return
-  if (!did("setClientOption", p.id, "middleTextTop", g ? [st(t(p.id, "チュートリアル ", "Tutorial ") + TUT[p.misc.tut] + "/" + TUT_END + "   ", "#7CFC8A", 18, "700"), st(t(p.id, g.jp, g.en), "#FFFFFF", 20, "700")] : "")) return
+  if (!did("setClientOption", p.id, "middleTextTop", g ? [st(on ? t(p.id, "チュートリアル ", "Tutorial ") + TUT[p.misc.tut] + "/" + TUT_END + "   " : t(p.id, "次にやること   ", "Next   "), "#7CFC8A", 18, "700"), st(t(p.id, g.jp, g.en), "#FFFFFF", 20, "700")].concat(!on && (g.go || g.hl) ? st(t(p.id, "   [Y] おまかせ", "   [Y] Do it"), "#FFD700", 18, "700") : []) : "")) return
   p.tutKey = key
   call("setClientOption", p.id, "groundArrowPath", g && g.to ? { target: mid(g.to[0]), colour: "#ffd700" } : null)
   if (g && g.to) arrow(p, "tut", g.to[1], t(p.id, "ここをクリック", "Click here"), "#FFD700"); else noArrow(p, "tut")
@@ -3246,7 +3317,7 @@ function help(p) {
     ["!collab 近くの人とコラボ / !accept 承諾 / !deny 拒否 / !lang jp|en 言語", "!collab with someone near / !accept / !deny / !lang jp|en"],
     ["!agency create 名前 | invite 名前 | join 事務所名 | accept 名前 | kick 名前 | leave | disband | rank", "!agency create <name> | invite <player> | join <agency> | accept <player> | kick <player> | leave | disband | rank"]
   ]
-  L.push(["!tutorial 遊び方の説明をもう一度見る / !skip 説明を終了", "!tutorial replay the tutorial / !skip end it"])
+  L.push(["迷ったら画面の上の「次にやること」を見て Y / !guide 案内の表示と非表示 / !tutorial 説明をもう一度 / !skip 説明を終了", "Not sure? Look at Next at the top and press Y / !guide show or hide it / !tutorial replay / !skip end it"])
   for (const l of L) say(p, l[0], l[1], "#DDDDDD")
   if (isAdmin(p)) say(p, "管理者: !buildworld 街の自動建築 / !buildworld stop 中止 / !dev coins|subs 数値 / !dev mats 動作確認用 / !pctext 高さ 大きさ PC画面の文字調整", "Admin: !buildworld / !buildworld stop / !dev coins|subs <n> / !dev mats for testing / !pctext <up> <size> PC text", "#FFD700")
 }
@@ -3259,6 +3330,7 @@ function command(p, text) {
     case "help": return help(p)
     case "home": return goHome(p)
     case "tutorial": return startTut(p)
+    case "guide": p.misc.navOff = p.misc.navOff ? 0 : 1; mark(p, "misc"); tutShow(p); deskDirty(p); return say(p, "「次にやること」の案内を" + (p.misc.navOff ? "消しました。もう一度 !guide で出ます" : "出しました"), "Next step guide is " + (p.misc.navOff ? "off. Type !guide to turn it back on" : "on"), "#7CFC8A")
     case "skip": return tutOn(p) ? endTut(p) : undefined
     case "town": case "hub": return goTown(p)
     case "go": { const n = parseInt(rest, 10); if (SPOTS[n - 1] !== undefined) return goSpot(p, SPOTS[n - 1]); return say(p, "!go " + SPOTS.map((g, i) => (i + 1) + " " + GENRES[g].place[0]).join(" / "), "!go " + SPOTS.map((g, i) => (i + 1) + " " + GENRES[g].place[1]).join(" / "), "#FFB347") }
@@ -3774,6 +3846,7 @@ function tickPlayer(p, now, n) {
   if (!p.rev && !p.live) checkFeats(p)
   tutShow(p)
   if (p.talkEnd && now > p.talkEnd) talkNext(p)
+  if (!p.desk && p.solo !== Object.keys(P).length < 2) mainButtons(p)
   hud(p, now)
   leaderVals(p)
   const r = agOf(p)
@@ -3813,13 +3886,14 @@ onPlayerPressedButton = guard("button", (id, b) => {
   if (!p || !p.loaded) return
   if (b === "lang_jp" || b === "lang_en") return setLang(p, b.slice(5))
   if (!p.lang) return
+  if (b === "pc_next") return navNext(p)
   if (b.startsWith("pc_")) return deskInput(p, b.slice(3))
   if (b === "home") goHome(p)
   else if (b === "town") goTown(p)
   else if (b === "collab") collab(p)
   else if (b === "menu") call("openShop", p.id, true)
   else if (b === "skip") skipTut(p)
-  else if (b === "next") { if (p.talkQ) talkNext(p) }
+  else if (b === "next") navNext(p)
 })
 onUiRequestResponded = guard("uiRequest", (id, rid, yes) => { const p = P[id]; if (p && p.req && p.req.ui === rid) { p.req.ui = undefined; answer(p, !!yes) } })
 onRespawnRequest = guard("respawn", (id) => { const p = P[id]; if (p && W.ready) return p.room >= 0 ? homePos(p) : mid(CFG.town.spawn) })
