@@ -127,7 +127,7 @@ test("10人に別々の部屋、11人目は待機、退出で解放して自動�
   const x = player(w, "Late"); assert.strictEqual(g.P[x].room, -1); assert(w.last(x, /満室/)); const r = g.P[ids[4]].room; w.leave(ids[4]); w.tick(5); assert.strictEqual(g.P[x].room, r); clean(w)
 })
 test("全家具を買って配置でき、効果が上がり、PCまで歩ける。退出で全て撤去", () => {
-  const { w, a, g } = town(); const b = player(w, "Bob"), p = g.P[b], base = w.blocks.size - 0, meshes0 = Object.keys(w.meshes).length - g.rooms[p.room].mesh["pc1@6,9"].length
+  const { w, a, g } = town(); const b = player(w, "Bob"), p = g.P[b], base = w.blocks.size - 0, meshes0 = Object.keys(w.meshes).length - g.rooms[p.room].mesh["pc1x26@6,9"].length
   const g0 = g.gear(p); p.coins = 1e9; w.tick(25)
   for (const k in g.ITEMS) for (let i = 0; i < (k === "pc" ? 4 : g.ITEMS[k].max); i++) {
     w.chat(b, "!home"); w.cb("onPlayerBoughtShopItem", b, g.ITEMS[k].cat, k, {}, undefined); w.sec(1)
@@ -287,8 +287,9 @@ test("分析・タスクマネージャー・受信メール・サムネイル�
 test("PCのモデルは机の上に収まり、部品が浮いたり重なって消えたりしない", () => {
   const { g } = town()
   for (let lv = 1; lv <= 5; lv++) { const M = g.pcModel(lv).map((m) => ({ x: [m[1] - m[4] / 2, m[1] + m[4] / 2], y: [m[2] - m[5] / 2, m[2] + m[5] / 2], z: [m[3] - m[6] / 2, m[3] + m[6] / 2], t: m[9] }))
-    assert.strictEqual(M.length, 11); for (const m of M) assert(m.x[0] >= -1.5 && m.x[1] <= 1.5 && m.z[0] >= -0.5 && m.z[1] <= 0.5 && m.y[0] >= 1.99, "机からはみ出す Lv" + lv + " " + JSON.stringify(m))
-    const s = M.find((m) => m.t === "screen"), f = M[2], c = M[6]; assert(s.z[0] < f.z[0] && s.x[0] > f.x[0] && s.y[0] > f.y[0], "液晶が枠より前"); for (const q of [M[8], M[9]]) assert(q.z[1] <= s.z[0] + 1e-9 && q.x[0] >= s.x[0] - 1e-9 && q.y[0] >= s.y[0] - 1e-9, "ウィンドウが液晶の中"); assert(f.x[1] <= c.x[0], "画面と本体が重なる Lv" + lv); assert(M[7].z[0] < c.z[0]) }
+    assert.strictEqual(M.length, 23); for (const m of M) assert(m.x[0] >= -1.5 && m.x[1] <= 1.5 && m.z[0] >= -0.5 && m.z[1] <= 0.5 && m.y[0] >= 1.99, "机からはみ出す Lv" + lv + " " + JSON.stringify(m))
+    const s = M.find((m) => m.t === "screen"), f = M[2], c = M[6]; assert(s.z[0] < f.z[0] && s.x[0] > f.x[0] && s.y[0] > f.y[0], "液晶が枠より前"); for (const q of [M[8], M[9]]) assert(q.z[1] <= s.z[0] + 1e-9 && q.x[0] >= s.x[0] - 1e-9 && q.y[0] >= s.y[0] - 1e-9, "ウィンドウが液晶の中"); assert(f.x[1] <= c.x[0], "画面と本体が重なる Lv" + lv); assert(M[7].z[0] < c.z[0])
+    const touch = (a, b) => ["x", "y", "z"].every((k) => a[k][0] <= b[k][1] + 0.011 && b[k][0] <= a[k][1] + 0.011); for (const m of M) assert(m.y[0] <= 2.011 || M.some((q) => q !== m && touch(m, q)), "宙に浮いた部品 Lv" + lv + " " + JSON.stringify(m)) }
 })
 test("ロケ地4か所だった頃のセーブデータと街を引き継ぐ", () => {
   const db = { db_owner: { ytsim_lang: "jp", ytsim_subs: 1234, ytsim_mats: "[[1,2,3,4],[0,0,0,0],[5,0,0,0],[0,0,0,9]]", ytsim_misc: JSON.stringify({ tut: 9, flame: null, spon: null, collab: null }) } }, w = makeWorld({ db }); w.boot()
@@ -348,6 +349,15 @@ test("リーダーボード列・HUD項目・事務所掲示板が揃ってい�
   const { w, a, g } = town(); const b = player(w, "Bob", "en"); w.sec(4); assert.deepStrictEqual(Object.keys(w.players[a].opt.lobbyLeaderboardInfo), ["name", "subs", "views", "coins"]); const h = w.players[a].opt.RightInfoText.map((x) => x.str).join(""); for (const k of ["登録者", "コイン", "事務所", "トレンド", "素材", "企業案件", "部屋"]) assert(h.includes(k), k)
   const e = w.players[b].opt.RightInfoText.map((x) => x.str).join(""); for (const k of ["Subs", "Coins", "Agency", "Trend", "Footage", "Sponsor", "Room"]) assert(e.includes(k), k); const boards = Object.values(w.meshes).filter((m) => m.seen[b] && m.seen[b].multilineTextBox); assert.strictEqual(boards.length, 2); void g; clean(w)
 })
+test("箱は底の中心が座標になる本体の仕様に合わせて置かれ、PCの部品が設計どおりの位置に組み上がる", () => {
+  const { w, a, g } = town(), p = g.P[a], it = p.items[0]
+  for (let lv = 1; lv <= 5; lv++) {
+    it.lv = lv; p.pc.st = "on"; g.rooms[p.room].dirty = true; w.sec(2); assert(g.pcView(p).win); const m = g.mid(g.roomRel(p.room, it.u, 0, it.v)), f = g.CFG.rooms[p.room].face === "S" ? 1 : -1, key = Object.keys(g.rooms[p.room].mesh).find((k) => k.startsWith("pc" + lv)), E = g.rooms[p.room].mesh[key].map((e) => w.meshes[e]), M = g.pcModel(lv); assert.strictEqual(E.length, M.length)
+    M.forEach((q, i) => { if (q[9] === "win" || q[9] === "wbar") return; const e = E[i]; assert(Math.abs(e.pos[1] + e.o.height / 2 - m[1] - q[2]) < 1e-6 && Math.abs(e.pos[0] - m[0] - q[1] * f) < 1e-6 && Math.abs(e.pos[2] - m[2] - q[3] * f) < 1e-6, "ずれた部品 " + i) })
+    const of = (t) => { const i = M.findIndex((q) => q[9] === t); return E[i] }, s = of("screen"), n = of("win"), b = of("wbar"); assert(n.pos[1] >= s.pos[1] && n.pos[1] + n.o.height <= s.pos[1] + s.o.height + 1e-6, "ウィンドウが液晶からはみ出す"); assert(Math.abs(b.pos[1] + b.o.height - n.pos[1] - n.o.height) < 1e-6 && Math.abs(b.o.width - n.o.width) < 1e-6, "題名の帯がずれる")
+  }
+  clean(w)
+})
 
 console.log("== PCの画面の操作 ==")
 test("Bキーのショップに PC の機能は残っておらず、全部PCの画面から行ける", () => {
@@ -359,8 +369,10 @@ test("画面は本人だけに見え、文字とボタンの位置がそろい�
   const { w, a, g } = town(); const b = player(w, "Bob"), p = g.P[b], n0 = Object.keys(w.meshes).length
   for (let lv = 1; lv <= 5; lv++) {
     p.items[0].lv = lv; g.rooms[p.room].dirty = true; w.sec(1); w.sit(b); const D = p.desk, cam = w.players[b].opt.gameCamera, z = w.meshes[D.ui[0].e].pos[2], half = Math.abs(cam.position[2] - z) * Math.tan(Math.PI / 6)
-    assert.strictEqual(D.all.length, 28); for (const page of ["home", "games", "edit"]) { D.page = page; D.stack.length = 0; if (page !== "home") D.stack.push(["home", null, 0, 0]); g.deskShow(p); const on = (e) => w.meshes[e].seen[b].canSee !== false; if (page !== "home") { assert(on(D.fix.win.e)); assert(D.ui.filter((x) => x.k === "close").every((x) => on(x.e))) } else assert(!on(D.fix.win.e) && !on(D.fix.title.e)); for (const e of D.all) { const m = w.meshes[e]; assert.strictEqual(m.seen[a].canSee, false); assert(!m.seen[a].nameTagInfo && !m.seen[a].multilineTextBox); assert(Math.abs(m.pos[1] - cam.position[1]) + m.o.height / 2 < half * 1.02, "画面の上下がはみ出す"); assert(Math.abs(m.pos[0] - cam.position[0]) + m.o.width / 2 < half * 1.7, "左右がはみ出す") }
-    const R = D.ui.filter((x) => on(x.e)).map((x) => [w.meshes[x.e], w.meshes[x.txt.e]]); for (const [m, q] of R) assert(Math.abs(m.pos[0] - q.pos[0]) < 1e-6 && Math.abs(m.pos[1] - q.pos[1]) < 1e-6); for (let i = 0; i < R.length; i++) for (let j = 0; j < i; j++) { const A = R[i][0], B = R[j][0]; assert(Math.abs(A.pos[0] - B.pos[0]) >= (A.o.width + B.o.width) / 2 - 1e-6 || Math.abs(A.pos[1] - B.pos[1]) >= (A.o.height + B.o.height) / 2 - 1e-6, "ボタンが重なる") } }
+    assert.strictEqual(D.all.length, 28); for (const page of ["home", "games", "edit"]) { D.page = page; D.stack.length = 0; if (page !== "home") D.stack.push(["home", null, 0, 0]); g.deskShow(p); const on = (e) => w.meshes[e].seen[b].canSee !== false, V = Math.tan(cam.fov * Math.PI / 360)
+      assert.strictEqual(on(D.fix.win.e), page !== "home"); assert.strictEqual(!!w.lines(b, D.fix.title.e).length, page !== "home"); if (page !== "home") assert(D.ui.filter((x) => x.k === "close").every((x) => on(x.e)))
+      for (const e of D.all) { const m = w.meshes[e]; assert.strictEqual(m.seen[a].canSee, false); assert(!m.seen[a].nameTagInfo && !m.seen[a].multilineTextBox); if (m.o.width < 0.01) continue; const R = w.boxRect(b, e); assert(R[2] > -V && R[3] < V, "画面の上下がはみ出す " + R); assert(Math.max(-R[0], R[1]) < V * 1.45, "横長の画面で左右がはみ出す " + R); if (e !== D.all[0]) assert(Math.max(-R[0], R[1]) < V * 4 / 3 * 1.02, "4:3 の画面で左右がはみ出す") }
+      const R = D.ui.filter((x) => on(x.e)).map((x) => w.boxRect(b, x.e)); for (let i = 0; i < R.length; i++) for (let j = 0; j < i; j++) assert(R[i][1] <= R[j][0] + 1e-6 || R[j][1] <= R[i][0] + 1e-6 || R[i][3] <= R[j][2] + 1e-6 || R[j][3] <= R[i][2] + 1e-6, "ボタンが重なる") }
     const x = D.ui.find((q) => q.k === "close"); w.press(b, x); assert.strictEqual(D.page, "home", "×でホームへ戻る")
     const f = Math.sign(z - cam.position[2]); assert((w.players[b].pos[2] - cam.position[2]) * f < 0, "体がカメラの後ろ"); assert(Math.hypot(...w.players[b].pos.map((q, i) => q - w.meshes[D.ui[0].e].pos[i])) < 4.5, "手が届く")
     w.press(b, D.ui.find((x) => x.k === "back")); assert(!p.desk); w.sec(1); assert.strictEqual(Object.keys(w.meshes).length, n0); assert.strictEqual(w.players[b].opt.gameCamera.mode, "default"); assert.strictEqual(w.players[b].opt.customButtons[0].id, "home")
@@ -375,7 +387,7 @@ test("I/K/L/J/H のキーだけでも全部操作でき、長押しで連打に�
 test("歩く・移動・収納・退出・言語変更で席を立ち、画面が残らない。手前がふさがると案内する", () => {
   const { w, g } = town(); let b = player(w, "Bob"), p = g.P[b]; const n0 = Object.keys(w.meshes).length
   for (const f of [() => { w.players[b].pos[0] += 1.2 }, () => w.chat(b, "!town"), () => w.chat(b, "!go 2"), () => w.chat(b, "!lang jp"), () => { p.items[0].u = p.items[0].v = null; g.rooms[p.room].dirty = true }]) { p.items[0].u = 6; p.items[0].v = 9; g.rooms[p.room].dirty = true; w.sec(1); assert(w.sit(b)); w.tick(10); assert(p.desk); f(); w.sec(1); assert(!p.desk, String(f)) }
-  p.items[0].u = 6; p.items[0].v = 9; g.rooms[p.room].dirty = true; w.sec(1); assert.strictEqual(Object.keys(w.meshes).length, n0); w.sit(b); w.leave(b); w.tick(5); assert.strictEqual(Object.keys(w.meshes).length, n0 - 11)
+  p.items[0].u = 6; p.items[0].v = 9; g.rooms[p.room].dirty = true; w.sec(1); assert.strictEqual(Object.keys(w.meshes).length, n0); w.sit(b); w.leave(b); w.tick(5); assert.strictEqual(Object.keys(w.meshes).length, n0 - g.pcModel(1).length)
   b = player(w, "Cat"); p = g.P[b]; p.items.push({ t: "shelf", lv: 1, u: null, v: null }, { t: "chair", lv: 1, u: null, v: null }); w.chat(b, "!home"); w.chat(b, "!place 2 6"); assert.strictEqual(p.items[1].u, null); assert(w.last(b, /手前2マスは空けて/)); w.chat(b, "!place 3 6"); assert.strictEqual(p.items[2].u, 6); w.sec(1); assert(w.sit(b)); const ch = Object.keys(g.rooms[p.room].mesh).find((k) => k.startsWith("chair")); for (const e of g.rooms[p.room].mesh[ch]) assert.strictEqual(w.meshes[e].seen[b].canSee, false); g.closeDesk(p); for (const e of g.rooms[p.room].mesh[ch]) assert.strictEqual(w.meshes[e].seen[b].canSee, true)
   p.items[1].u = 6; p.items[1].v = 7; g.rooms[p.room].dirty = true; w.sec(1); w.at(b, g.roomRel(p.room, 5, 1, 7)); w.use(b, (i) => i.k === "pc" && i.r === p.room); w.sec(1); assert(!p.desk); assert(w.last(b, /2マス空けて/)); clean(w)
 })
@@ -385,18 +397,22 @@ test("PCを置けるどの場所でも座れて、画面と体が壁に入らな
   console.log("      座れた場所 " + n + " か所"); assert(n >= 10); clean(w)
 })
 test("日本語でも英語でも、全ページの文字が枠からはみ出さず、小さくなりすぎない", () => {
-  const { w, g } = town({ seed: 9 }); const em = (x) => [...x].reduce((n, c) => n + (c.charCodeAt(0) < 256 ? 0.56 : 1), 0), px = (q) => parseInt(q.style.fontSize, 10); let small = 99
+  const { w, g } = town({ seed: 9 }); const em = (x) => [...x].reduce((n, c) => n + (c.charCodeAt(0) < 256 ? 0.56 : 1), 0), px = (q) => parseInt(q.style.fontSize, 10); let small = 99, small2 = 99
   for (const lang of ["jp", "en"]) {
     const b = player(w, "L" + lang, lang), p = g.P[b]; p.subs = 54321; p.items[0].lv = 2; for (let i = 1; i <= 10; i++) p.games[i] = [1, 1]; for (let i = 0; i < 12; i++) { p.mats[g.PLAY[i]][i % 4] = 2; const G = g.PLAY[i], x = G === 3 ? 9 : G === 11 ? 4 : 0; p.vids.push(Object.assign(g.makeVideo(p, { g: G, x, r: i % 4, s: "long", hits: 3 }), { n: i + 1 })) } p.xm["3:9"] = [1, 1, 1, 1]; p.misc.spon = { g: 3, r: 99999, c: 0, exp: w.now + 9e5 }; p.misc.flame = { lost: 1234, until: w.now + 9e5 }; g.rooms[p.room].dirty = true; w.sec(1); w.sit(b)
     const L = [["home"], ["edit"], ["style", [3, 1, 9]], ["style", [0, 0, 0]], ["videos", 0], ["channel"], ["games"], ["game", 9], ["game", 1], ["studio"], ["shoot", 9], ["shoot", 10], ["shoot", 11], ["shoot", 12], ["live"], ["mail"], ["system"]]; for (const v of p.vids) for (let k = 0; k < 7; k++) L.push(["video", { n: v.n, k }])
-    for (const [page, arg] of L) { const D = p.desk; D.page = page; D.arg = arg; D.stack = page === "home" ? [] : [["home", null, 0, 0]]; D.off = D.sel = 0; do { g.deskShow(p); const C = w.meshes[D.text.e].seen[b].multilineTextBox.content, rows = C.map((q) => q.str).join("").split("\n"), size = px(C[C.length - 1]); assert(size >= 13, page + " 説明の文字が小さい " + size); assert(rows.length * size * 1.4 <= 500, page + " 縦にはみ出す"); for (const r of rows) assert(em(r) * size <= (page === "home" ? 400 : 540), page + " 横にはみ出す: " + r)
-      for (const x of D.ui) { const m = w.meshes[x.e]; if (m.seen[b].canSee === false) continue; const t = w.meshes[x.txt.e].seen[b].nameTagInfo, W = m.o.width / D.w * 1080; for (const part of [t.content, t.subtitle || []]) { const wd = part.reduce((n, q) => n + px(q) * (q.icon ? 1.25 : em(q.str)), 0); assert(wd <= W * 1.02, page + " ボタンからはみ出す " + part.map((q) => q.str).join("") + " " + wd + ">" + W); for (const q of part) if (q.str) small = Math.min(small, px(q)) } } D.off += 7 } while (D.off < D.items.length) }
+    for (const [page, arg] of L) { const D = p.desk; D.page = page; D.arg = arg; D.stack = page === "home" ? [] : [["home", null, 0, 0]]; D.off = D.sel = 0; do { g.deskShow(p); const inside = (e, B, n) => { const A = w.textRect(b, e); assert(A[0] > B[0] && A[1] < B[1] && A[2] > B[2] && A[3] < B[3], page + " " + n + " が枠からはみ出す: " + w.lines(b, e).map((l) => l.map((q) => q.str || "*").join("")).join(" / ") + " " + A.map((q) => q.toFixed(3)) + " 枠 " + B.map((q) => q.toFixed(3))) }
+      const S = w.boxRect(b, D.all[1]), bar = w.boxRect(b, D.all[2]), rows = D.ui.filter((x) => w.meshes[x.e].seen[b].canSee !== false); let left = S[1]
+      for (const x of rows) { inside(x.txt.e, w.boxRect(b, x.e), "ボタン"); if (x.k === "row" && page !== "home") left = Math.min(left, w.boxRect(b, x.e)[0]); for (const l of w.lines(b, x.txt.e)) for (const q of l) if (q.str && q.str.trim()) small = Math.min(small, px(q)) }
+      if (page === "home") { const B = w.textRect(b, D.text.e), r = Math.max(...rows.filter((x) => x.k === "row").map((x) => w.boxRect(b, x.e)[1])); inside(D.text.e, [r, S[1], bar[3], S[3]], "説明") } else { const F = w.boxRect(b, D.fix.win.e), H = w.boxRect(b, D.fix.bar.e), k = (n) => w.boxRect(b, D.ui.find((x) => x.k === n).e); inside(D.text.e, [F[0], left, F[2], H[2]], "説明"); inside(D.fix.title.e, [k("back")[1], k("close")[0], H[2], H[3]], "題名") }
+      inside(D.fix.tray.e, [w.boxRect(b, D.ui.find((x) => x.k === "back").e)[1], bar[1], bar[2], bar[3]], "タスクバー")
+      small2 = Math.min(small2, px(w.lines(b, D.text.e).pop().pop())); D.off += 7 } while (D.off < D.items.length) }
     g.closeDesk(p)
   }
-  console.log("      ボタンの一番小さい文字 " + small + "px"); assert(small >= 13); clean(w)
+  console.log("      一番小さい文字: ボタン " + small + "px、説明 " + small2 + "px（画面の高さ 1400px）"); assert(small >= 20 && small2 >= 28); clean(w)
 })
 test("!pctext で文字の高さと大きさを変えられ、保存される", () => {
-  const { w, a, g } = town(); const b = player(w, "Bob"), p = g.P[b]; w.sit(b); const x = p.desk.ui[0], y0 = w.meshes[x.txt.e].pos[1]; w.chat(b, "!pctext 1"); assert.strictEqual(w.meshes[x.txt.e].pos[1], y0); w.chat(a, "!pctext -0.2 0.5"); assert(Math.abs(w.meshes[x.txt.e].pos[1] - y0 + 0.2) < 1e-9); assert.strictEqual(w.meshes[x.txt.e].seen[b].nameTagInfo.content[0].style.fontSize, "23px"); assert.strictEqual(JSON.parse(w.lobby.ytsim_pctext)[1], 0.5); clean(w)
+  const { w, a, g } = town(); const b = player(w, "Bob"), p = g.P[b]; w.sit(b); const q = p.desk.text, y0 = w.meshes[q.e].pos[1], z = () => parseFloat(w.lines(b, q.e)[1][0].style.fontSize), z0 = z(); w.chat(b, "!pctext 1"); assert.strictEqual(w.meshes[q.e].pos[1], y0); w.chat(a, "!pctext -0.2 1"); assert(Math.abs(w.meshes[q.e].pos[1] - y0 + 0.2) < 1e-9); w.chat(a, "!pctext 0 0.5"); assert.strictEqual(z(), z0 / 2); assert.strictEqual(JSON.parse(w.lobby.ytsim_pctext2)[1], 0.5); clean(w)
 })
 
 console.log("== 自宅の撮影・ゲーム ==")
@@ -448,9 +464,9 @@ test("一覧は新しい順・視聴・収益・登録者で並べ替えられ�
 
 console.log("== 負荷と総合 ==")
 test("満員10人・全家具でもメッシュ上限内、全員退出で街の分だけ残る", () => {
-  const { w, a, g } = town(); const ids = [a]; for (let i = 2; i <= 10; i++) ids.push(player(w, "P" + i, i % 2 ? "jp" : "en")); const t0 = Object.keys(w.meshes).length - 110
+  const { w, a, g } = town(); const ids = [a]; for (let i = 2; i <= 10; i++) ids.push(player(w, "P" + i, i % 2 ? "jp" : "en")); const t0 = g.meshSet.size - g.rooms.reduce((n, R) => n + Object.values(R.mesh).flat().length, 0)
   for (const id of ids) { const p = g.P[id]; p.shields = 7; for (const k in g.ITEMS) if (k !== "pc") for (let i = 0; i < g.ITEMS[k].max; i++) p.items.push({ t: k, lv: 1, u: null, v: null }); p.items.forEach((_, i) => i && w.chat(id, "!place " + (i + 1))); assert(p.items.every((i) => i.u != null)); w.tick(2) }
-  const n = Object.keys(w.meshes).length; console.log("      満員時のメッシュ合計 " + n + " / 400（街 " + t0 + "）"); assert(n <= g.CFG.mesh.max); for (const id of ids) assert(w.sit(id), "満員で座れない " + w.last(id, /./) + " " + Object.keys(w.meshes).length); w.sec(1); console.log("      10人全員がPCを操作中 " + Object.keys(w.meshes).length); assert(Object.keys(w.meshes).length <= g.CFG.mesh.max); assert(ids.every((id) => g.P[id].desk)); for (const id of ids) g.closeDesk(g.P[id]); w.sec(4); assert.strictEqual(Object.keys(w.meshes).length, n, "席を立つと家具が戻る"); for (const id of ids) w.leave(id); w.sec(1); assert.strictEqual(Object.keys(w.meshes).length, t0); clean(w)
+  const n = Object.keys(w.meshes).length; console.log("      満員時のメッシュ合計 " + n + " / 400（街 " + t0 + "）"); assert(n <= g.CFG.mesh.max); for (const id of ids) assert(w.sit(id), "満員で座れない " + w.last(id, /./) + " " + Object.keys(w.meshes).length); w.sec(1); console.log("      10人全員がPCを操作中 " + Object.keys(w.meshes).length); assert(Object.keys(w.meshes).length <= g.CFG.mesh.max); assert(ids.every((id) => g.P[id].desk)); for (const id of ids) g.closeDesk(g.P[id]); w.sec(6); assert(g.W.lean && g.rooms.every((R) => Object.keys(R.mesh).length === 13), "家具が欠けている"); assert.strictEqual(Object.keys(w.meshes).length, 371, "席を立つと家具が戻る"); for (const id of ids) w.leave(id); w.sec(1); assert.strictEqual(Object.keys(w.meshes).length, t0); clean(w)
 })
 test("でたらめ操作 6人 x 20分 で例外・違反・状態破壊がない", () => {
   const { w, a, g } = town({ seed: 21 }); const ids = [a]; const R = () => w.random(), pk = (x) => x[Math.floor(R() * x.length)]; w.auto = () => (R() < 0.05 ? null : R() < 0.6)
@@ -473,7 +489,7 @@ test("でたらめ操作 6人 x 20分 で例外・違反・状態破壊がない
   console.log("      投稿数 " + ids.map((i) => g.P[i].videos).join(", ")); clean(w)
 })
 test("全APIが3割の確率で例外を投げても、コールバックは落ちず、復旧後にメッシュも残らない", () => {
-  const { w, a, g } = town({ seed: 8 }); const n0 = Object.keys(w.meshes).length - 11, ids = [a, player(w, "B1"), player(w, "B2", "en"), player(w, "B3")]; w.chaos = 0.3
+  const { w, a, g } = town({ seed: 8 }); const n0 = Object.keys(w.meshes).length - g.pcModel(1).length, ids = [a, player(w, "B1"), player(w, "B2", "en"), player(w, "B3")]; w.chaos = 0.3
   for (let i = 0; i < 1500; i++) { w.tick(4); const id = ids[i % 4], p = g.P[id]; p.coins += 500; p.mats[i % 4][i % 3]++; w.chat(id, ["!home", "!place 2", "!store 2", "!collab", "!go 3", "!town", "!rank", "!agency create N" + i, "!accept"][i % 9]); w.cb("onPlayerBoughtShopItem", id, ["gear", "furn", "travel", "place"][i % 4], ["camera", "plant", "g1", "i1"][i % 4], {}, undefined); if (i % 7 === 0) g.openDesk(p); w.cb("onPlayerPressedButton", id, ["pc_ok", "pc_down", "pc_next", "pc_ok", "pc_back"][i % 5]); const e = Object.keys(g.inter)[i % 60]; w.cb("onPlayerAltAction", id, undefined, undefined, undefined, "Air", e) }
   w.chaos = 0; w.sec(15); assert.deepStrictEqual(w.violations.filter((v) => !/delete unknown|unknown entity|setPosition on unknown|configure missing/.test(v)), []); for (const id of ids) assert(g.P[id].subs >= 0 && g.P[id].room >= 0); for (const id of ids) w.leave(id); w.sec(12); assert.strictEqual(Object.keys(w.meshes).length, n0); assert(w.logs.length > 0)
 })

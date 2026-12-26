@@ -28,12 +28,11 @@ const CFG = {
 
   mesh: {
     max: 385,             /* エンジン上限400に対する自主上限 */
-    perRoom: 32,
-    originAtBottom: false /* 家具のメッシュが半分浮いて見える場合だけ true にする */
+    perRoom: 46,
+    lean: 300              /* 街全体でこの数を超えたら、PCの細かい部品を外す */
   },
-  /* PCの画面。camera を false にするとカメラを固定せず、自分の視点のまま操作する。
-     textUp 文字の高さの補正(ブロック) / textSize 文字の大きさの倍率。ゲーム内では管理者の !pctext で変えられる */
-  pcUi: { camera: true, textUp: 0, textSize: 1 },
+  /* PCの画面の文字。textUp 高さの補正(ブロック) / textSize 大きさの倍率。ゲーム内では管理者の !pctext で変えられる */
+  pcUi: { textUp: 0, textSize: 1 },
   build: { perTick: 6 },
 
   eco: {
@@ -242,7 +241,13 @@ const PC_KEYS = [null, [226, 218, 196], [70, 72, 78], [28, 28, 34], [30, 26, 40]
 /* PCの立体モデル。Lvが上がると画面が広く、枠が細くなる。中心は机の中央、v+ が奥 */
 function pcModel(lv) {
   const w = 1.38 + lv * 0.12, h = 0.8 + lv * 0.055, rim = 0.18 - lv * 0.022, y = 2.24 + h / 2, x = -0.3, dark = lv === 1 ? [214, 204, 180] : [18, 18, 22]
-  /* 最後の 1 は、メッシュが足りない時にも残す主要な部品 */
+  /* 最後の 1 は、メッシュが足りない時にも残す主要な部品。2 は、混んでいない時だけ付ける細かい部品 */
+  const sw = w - rim, sh = h - rim, top = lv < 3 ? [250, 246, 232] : lv === 5 ? [250, 250, 252] : [52, 54, 64], D = (...a) => ["m"].concat(a, 2)
+  const more = [-0.32, -0.265, -0.21, -0.155].map((v, i) => D(x, 2.075, v, [0.42, 0.78, 0.8, 0.82][i], 0.03, 0.042, top, null, "pc"))     /* キーの列。一番手前はスペースキー */
+  more.push(D(0.36, 2.006, -0.23, 0.34, 0.012, 0.34, [22, 24, 32], null, "pc"))                                                            /* マウスパッド */
+  for (let i = 0; i < 3; i++) more.push(lv < 3 ? D(1.2, 2.78 - i * 0.12, -0.35, 0.32, i === 2 ? 0.03 : 0.08, 0.02, lv === 1 ? [150, 144, 126] : [60, 62, 70], null, "pc") : D(1.2, 2.8 - i * 0.28, -0.367, 0.17, 0.17, 0.02, [14, 14, 18], null, "pc"))     /* ディスクの差込口、Lv3からはファンの中心 */
+  for (let i = 0; i < 3; i++) more.push(D(x - sw / 2 + 0.09, y + sh / 2 - 0.1 - i * 0.14, 0.193, 0.09, 0.09, 0.01, [0, 0, 0], [[255, 120, 80], [60, 200, 130], [255, 205, 70]][i], "ico"))     /* デスクトップのアイコン */
+  more.push(D(x, y + 0.03, 0.17, sw * 0.62, 0.06, 0.015, [0, 0, 0], [30, 36, 56], "wbar"))                                                   /* ウィンドウの題名の帯 */
   return [
     ["m", x, 2.02, 0.28, 0.62, 0.04, 0.36, dark, null, "pc"],                                 /* 台座 */
     ["m", x, 2.16, 0.36, 0.12, 0.3, 0.06, dark, null, "pc"],                                  /* 支柱 */
@@ -255,7 +260,7 @@ function pcModel(lv) {
     ["m", x, y + 0.03, 0.185, (w - rim) * 0.62, (h - rim) * 0.6, 0.02, [12, 12, 16], [4, 4, 6], "win"],     /* 画面の中のウィンドウ。書き出し中は進捗バーになる */
     ["m", x, y - (h - rim) / 2 + 0.04, 0.185, w - rim, 0.08, 0.02, [12, 12, 16], [4, 4, 6], "task"],        /* タスクバー */
     ["m", x, 2.055, -0.24, 0.86, 0.03, 0.22, lv === 2 || lv === 1 ? [250, 246, 232] : [58, 60, 70], lv >= 3 ? PC_GLOW[lv].map((c) => Math.round(c * 0.6)) : null, "pc"]     /* キーの面。Lv3からは光る */
-  ]
+  ].concat(more)
 }
 /* 内部パーツ。Lvは1-5で、PC本体のLv+1まで取り付けられる */
 const PART_PRICE = [0, 0, 800, 6000, 45000, 280000]
@@ -522,10 +527,12 @@ function mkMesh(type, opts, pos, name) {
   const eid = name ? call("attemptCreateMeshEntity", type, opts, name) : call("attemptCreateMeshEntity", type, opts)
   if (eid === null || eid === undefined) return null
   meshSet.add(eid)
-  const drop = type !== "Person" && CFG.mesh.originAtBottom ? (opts.height || (Array.isArray(opts.size) ? opts.size[1] : opts.size) || 0) / 2 : 0
-  call("setPosition", eid, pos[0], pos[1] - drop, pos[2])
+  const size = [].concat(opts.size)
+  moveMesh(eid, pos, type === "Person" ? 0 : opts.height || (size.length > 1 ? size[1] : size[0]) || 0)
   return eid
 }
+/* 箱とブロックは、置いた座標が「底の中心」になる。コードでは中心で考え、ここで高さの半分だけ下げる。高さを変えた時も呼び直す */
+function moveMesh(eid, pos, h) { return did("setPosition", eid, pos[0], pos[1] - h / 2, pos[2]) }
 function rmMesh(eid, tries) {
   if (eid === null || eid === undefined) return
   delete inter[eid]; delete labels[eid]
@@ -562,8 +569,8 @@ function showLabel(eid, p) {
   if (L.last[p.id] === key) return
   const o = {}
   if (a) {
-    o.nameTagInfo = { content: [st(a, L.color, 18, "700")], backgroundColor: "rgba(0, 0, 0, 0.6)" }
-    if (b) o.nameTagInfo.subtitle = [st(b, "#DDDDDD", 13)]
+    o.nameTagInfo = { content: [st(a, L.color, 38, "700")], backgroundColor: "rgba(0, 0, 0, 0.6)" }
+    if (b) o.nameTagInfo.subtitle = [st(b, "#DDDDDD", 28)]
   }
   else if (L.shown) o.nameTagInfo = null     /* PCの電源を切った時など、文字が無くなったら消す */
   if (a) L.shown = true
@@ -651,6 +658,7 @@ function renderRoom(r) {
   const R = rooms[r]
   if (!W.ready || !roomLoaded(r)) { R.dirty = true; return false }
   R.dirty = false
+  leanCheck()
   const p = R.owner ? P[R.owner] : null
   if (!R.cur) {
     rect(roomRel(r, 1, 1, 1), roomRel(r, 11, 5, 9), "Air")
@@ -663,7 +671,7 @@ function renderRoom(r) {
   if (p) {
     for (const it of p.items) {
       if (it.u == null) continue
-      const parts = ITEMS[it.t].parts(it.lv).filter((a) => a[0] !== "m" || !R.tight || a[10]), sig = (R.tight ? "-" : "") + it.t + it.lv + "@" + it.u + "," + it.v
+      const parts = ITEMS[it.t].parts(it.lv).filter((a) => a[0] !== "m" || (a[10] === 2 ? !R.tight && !W.lean : !R.tight || a[10])), sig = it.t + it.lv + "x" + parts.length + "@" + it.u + "," + it.v
       for (const a of parts) {
         if (a[0] === "b") want[(it.u + a[1]) + "," + a[2] + "," + (it.v + a[3])] = a[4]
         else if (a[0] === "f") want[(it.u + a[1]) + ",0," + (it.v + a[2])] = a[3]
@@ -671,13 +679,13 @@ function renderRoom(r) {
       sigs[sig] = () => parts.filter((a) => a[0] === "m").map((a) => {
         const m = mid(roomRel(r, it.u, 0, it.v))
         const o = boxOpts(a[4], a[5], a[6], a[7], a[8], 36), tag = a[9]
-        const eid = mkMesh("Box", o, [m[0] + a[1] * flip, m[1] + a[2], m[2] + a[3] * flip])
+        const pos = [m[0] + a[1] * flip, m[1] + a[2], m[2] + a[3] * flip], eid = mkMesh("Box", o, pos)
         if (eid !== null && tag) {
           setInter(eid, { k: "pc", r })
           const view = tag === "screen" ? (q) => { const o = P[rooms[r].owner], v = o && !(o === q && o.desk) && pcView(o); return v && v.jp ? t(q.id, v.jp, v.en) : "" } : null
           const sub = tag === "screen" ? (q) => { const o = P[rooms[r].owner], v = o && pcView(o); return v && v.sub ? v.sub(q) : "" } : null
           setLabel(eid, view, sub, (q) => (rooms[r].owner === q.id ? t(q.id, "PCの前に座る", "Sit at the PC") : t(q.id, "他の人のPC", "Someone's PC")), "#9FE0FF")
-          if (tag !== "pc") R.lit.push({ eid, o, tag, key: "" })
+          if (tag !== "pc") R.lit.push({ eid, o, pos, tag, key: "" })
         }
         return eid
       })
@@ -1299,12 +1307,23 @@ function pcSync(r) {
   const v = pcView(p), R = rooms[r]
   R.lit = R.lit.filter((x) => inter[x.eid])     /* 撤去済みの画面は忘れる */
   for (const x of R.lit) {
-    const o = { emissiveColor: x.tag === "led" ? v.led : (x.tag === "win" && v.win) || (x.tag === "task" && v.win && (v.task || [26, 30, 42])) || v.glow }
-    if (x.tag === "win" && v.win) { o.width = x.o.width * (v.sw || 1); o.height = x.o.height * (v.sh || 1) }
+    const o = { emissiveColor: x.tag === "led" ? v.led : (x.tag === "win" && v.win) || (x.tag === "task" && v.win && (v.task || [26, 30, 42])) || (x.tag === "wbar" && v.win && [44, 54, 84]) || (x.tag === "ico" && v.win && v.id !== "boot" && x.o.emissiveColor) || v.glow }
+    let pos = x.pos
+    if (v.win && (x.tag === "win" || x.tag === "wbar")) {
+      o.width = x.o.width * (v.sw || 1); o.height = x.tag === "win" ? x.o.height * (v.sh || 1) : 0.06
+      if (x.tag === "wbar") pos = [pos[0], pos[1] + R.lit.reduce((n, q) => (q.tag === "win" ? q.o.height : n), 0) * (v.sh || 1) / 2 - 0.03, pos[2]]
+    }
     const key = JSON.stringify(o)
-    if (x.key !== key && did("updateMeshEntity", x.eid, "Box", Object.assign({}, x.o, o))) x.key = key
+    if (x.key !== key && did("updateMeshEntity", x.eid, "Box", Object.assign({}, x.o, o)) && (!o.height || moveMesh(x.eid, pos, o.height))) x.key = key
     if (x.tag === "screen") for (const id in P) if (P[id].loaded) showLabel(x.eid, P[id])
   }
+}
+/* 混み具合に合わせて、全部の部屋のPCの細かい部品を付け外しする。戻す基準は、付け直しても再び超えない数にしてある */
+function leanCheck() {
+  const on = meshSet.size > (W.lean ? CFG.mesh.lean - 130 : CFG.mesh.lean)
+  if (on === !!W.lean) return
+  W.lean = on
+  for (const R of rooms) if (R.owner) R.dirty = true
 }
 /* 電源を入れてから fn を実行する。起動時間はストレージで決まる */
 function withPc(p, fn) {
@@ -1435,44 +1454,44 @@ function openDesk(p) {
   if (p.run) cancelRun(p, true)
   endReveal(p)
   closeShop(p)
-  const R = rooms[r], h = clamp((free - 1.9) / 0.98, 0.9, 2.2), w = h * 1.7, y = 2.55, cx = -0.3, ui = []
+  const R = rooms[r], h = clamp(free - 1.9, 0.9, 2.2), w = h * UI_W / UI_H, y = 2.55, cx = -0.3, ui = []
   /* メッシュの残りが足りない時は、座っている間だけ家具と小さな部品をしまう。まず自分の部屋、次に今PCを使っている人の部屋 */
   for (const q of [r].concat(Object.keys(P).filter((id) => P[id].desk).map((id) => P[id].desk.r))) if (meshSet.size + UI_MESH > CFG.mesh.max && !rooms[q].tight) { rooms[q].tight = true; renderRoom(q); pcSync(q) }
-  const D = p.desk = { r, u: it.u, v: it.v, lv: it.lv, page: "home", arg: null, stack: [], sel: 0, off: 0, items: [], ui, dirty: false, key: "", all: [], fix: {}, mode: "", at: (du, py, dv) => at(cx + du, py, dv), w, h, y }
+  const D = p.desk = { r, u: it.u, v: it.v, lv: it.lv, page: "home", arg: null, stack: [], sel: 0, off: 0, items: [], ui, dirty: false, key: "", all: [], fix: {}, mode: "", at: (du, py, dv) => at(cx + du, py, dv), w, h, y, cam: -0.66 - h }
   /* 他の人には見えず、押せもしない */
-  const mk = (du, py, dv, pw, ph, color, glow) => {
-    const o = boxOpts(pw, ph, 0.02, color, glow, 14), e = mkMesh("Box", o, D.at(du, py, dv))
+  const mk = (du, py, dv, pw, ph, color) => {
+    const o = boxOpts(pw, ph, 0.02, [0, 0, 0], color, 14), e = mkMesh("Box", o, D.at(du, py, dv))
     if (e === null) return null
     D.all.push(e)
     call("setTargetedPlayerSettingForEveryone", e, "canSee", false, true)
     call("setOtherEntitySetting", p.id, e, "canSee", true)
     return { e, o }
   }
-  const text = () => { const q = mk(0, y, -0.7, 0.02, 0.02, UI_COLOR.text, UI_COLOR.text); if (q) q.at = [0, y]; return q }
+  const text = () => mk(0, y, -0.7, 0.001, 0.001, UI_COLOR.bar)     /* 文字を出すための、見えない大きさの点 */
   const button = (k, i) => {
-    const b = mk(0, y, -0.66, 0.1, 0.1, [30, 36, 50], UI_COLOR.idle), q = b && text()
+    const b = mk(0, y, -0.66, 0.1, 0.1, UI_COLOR.idle), q = b && text()
     if (!q) return
     inter[b.e] = { k: "ui", r, b: k, i }
     call("setOtherEntitySettings", p.id, b.e, { canAttack: false, interactable: true })
     ui.push({ e: b.e, o: b.o, txt: q, k, i, key: "", tkey: "" })
   }
   const F = D.fix, wall = PC_WALL[it.lv]
-  mk(0, y, -0.58, w + h * 0.09, h + h * 0.09, pcModel(it.lv)[2][7], it.lv === 1 ? [120, 112, 96] : [14, 14, 18])     /* モニターの枠 */
-  mk(0, y, -0.6, w, h, wall, wall)                                                                                 /* 壁紙 */
-  mk(0, y - h * 0.455, -0.62, w, h * 0.09, [18, 22, 34], [18, 22, 34])                                             /* タスクバー */
-  F.win = mk(0, y + h * 0.045, -0.62, w * 0.97, h * 0.88, [236, 240, 247], [236, 240, 247])                        /* ウィンドウ */
-  F.bar = mk(0, y + h * 0.44, -0.64, w * 0.97, h * 0.09, [30, 44, 78], [30, 44, 78])                               /* タイトルバー */
+  mk(0, y, -0.58, w + h * 0.09, h + h * 0.09, it.lv === 1 ? [186, 176, 152] : [16, 16, 20])     /* モニターの枠 */
+  mk(0, y, -0.6, w, h, wall)                                                                   /* 壁紙 */
+  mk(0, y - h * 0.455, -0.62, w, h * 0.09, UI_COLOR.bar)                                       /* タスクバー */
+  F.win = mk(0, y + h * 0.045, -0.62, w * 0.98, h * 0.88, [34, 41, 58])                        /* ウィンドウ */
+  F.bar = mk(0, y + h * 0.44, -0.64, w * 0.98, h * 0.09, UI_COLOR.bar)                         /* タイトルバー。開いているアプリの色になる */
   F.title = text(); F.tray = text(); D.text = text()
   for (let i = 0; i < 7; i++) button("row", i)
   button("back", 0); button("next", 0); button("close", 0)
   if (D.all.length < UI_MESH) { closeDesk(p); return say(p, "画面を表示できませんでした。少し待ってからもう一度試してください", "Could not show the screen. Please try again in a moment", "#FF8888") }
   hideFurniture(p, r, true)
   /* 自分の体が画面を隠さないよう、カメラの少し後ろに立たせる */
-  const cam = -0.66 - h * 0.98, seat = at(cx, 1.05, cam - 0.4)
+  const cam = D.cam, seat = at(cx, 1.05, cam - 0.4)
   call("setPosition", p.id, seat[0], seat[1], seat[2]); call("setVelocity", p.id, 0, 0, 0)
   D.seat = [seat[0], seat[2]]
   call("setCameraDirection", p.id, [0, 0, flip])
-  if (CFG.pcUi.camera) call("setClientOption", p.id, "gameCamera", { mode: "fixed", position: at(cx, y, cam), lookDirection: [0, 0, flip], fov: 60, playerFacing: "cursor", blendInMs: 350 })
+  call("setClientOption", p.id, "gameCamera", { mode: "fixed", position: at(cx, y, cam), lookDirection: [0, 0, flip], fov: 62, playerFacing: "cursor", blendInMs: 200 })
   const T = (a, b) => t(p.id, a, b)
   call("setClientOption", p.id, "customButtons", [
     { id: "pc_up", icon: "caret-up", keycode: "KeyI", description: T("上へ", "Up") }, { id: "pc_down", icon: "caret-down", keycode: "KeyK", description: T("下へ", "Down") }, { id: "pc_ok", icon: "check", keycode: "KeyL", description: T("決定", "Select") },
@@ -1491,36 +1510,51 @@ function closeDesk(p) {
   const R = rooms[D.r]
   hideFurniture(p, D.r, false)
   if (R.tight) { R.tight = false; R.dirty = true }
-  if (CFG.pcUi.camera) call("setClientOption", p.id, "gameCamera", { mode: "default", blendInMs: 300 })
+  call("setClientOption", p.id, "gameCamera", { mode: "default", blendInMs: 300 })
   mainButtons(p)
   if (R.owner === p.id) pcSync(D.r)
 }
 const UI_MESH = 28     /* 1画面で使うメッシュ数 */
-const UI_COLOR = { idle: [58, 80, 126], sel: [24, 116, 240], off: [128, 134, 148], hot: [18, 136, 88], nav: [70, 86, 124], close: [206, 48, 56], text: [16, 20, 30] }
+const UI_COLOR = { idle: [56, 72, 110], sel: [26, 112, 232], off: [62, 66, 78], hot: [16, 126, 82], nav: [70, 84, 116], close: [196, 44, 52], bar: [14, 18, 30] }
+/* 画面の設計上の大きさ(px)。文字は必ず 1px = 1/320 ブロックで描かれるので、画面の高さがちょうど UI_H px に見える奥行き UI_Z に文字を置く。
+   文字は手前の物に隠れない設定で出す。こうすると、部屋の広さや画面の大きさが違っても、文字とボタンがずれない */
+const UI_W = 2240, UI_H = 1400, UI_Z = UI_H / 320
 /* ホームに並ぶアプリ。[アイコン, 色] */
 const APPS = { edit: ["film", [214, 82, 48]], videos: ["ranking-star", [206, 44, 60]], games: ["gamepad", [112, 66, 206]], studio: ["house", [18, 140, 96]], live: ["video", [196, 40, 120]], mail: ["comment-dots", [32, 124, 214]], system: ["gear", [84, 94, 114]] }
 const PAGE_APP = { style: "edit", channel: "videos", video: "videos", game: "games", shoot: "studio" }
 /* 要素の位置と大きさ [横, 縦, 幅, 高さ]。横は幅 1、縦は高さ 1 とした画面の中心からの割合。null は出さない */
 function uiRect(k, i, home) {
-  if (k === "row") return home ? [-0.4025 + 0.155 * (i % 4), i < 4 ? 0.27 : -0.1, 0.135, 0.33] : [0.24, 0.336 - 0.094 * i, 0.46, 0.081]
-  if (k === "back") return home ? [-0.425, -0.455, 0.14, 0.076] : [-0.43, 0.44, 0.1, 0.07]
-  if (k === "next") return home ? null : [0.24, 0.336 - 0.094 * 7, 0.46, 0.075]
-  if (k === "close") return home ? null : [0.455, 0.44, 0.05, 0.07]
-  return { title: [0, 0.44], tray: [0.24, -0.455], body: home ? [0.31, 0.08] : [-0.245, 0] }[k]
+  if (k === "row") return home ? [-0.41 + 0.155 * (i % 4), i < 4 ? 0.28 : -0.13, 0.14, 0.38] : [0.245, 0.336 - 0.094 * i, 0.46, 0.081]
+  if (k === "back") return home ? [-0.425, -0.455, 0.13, 0.076] : [-0.43, 0.44, 0.1, 0.072]
+  if (k === "next") return home ? null : [0.245, 0.336 - 0.094 * 7, 0.46, 0.075]
+  return home ? null : [0.46, 0.44, 0.044, 0.072]
 }
-const uiLen = (x) => [...x].reduce((n, c) => n + (c.charCodeAt(0) < 256 ? 0.56 : 1), 0)
+/* 文字の幅。等幅の書体なので、半角は 0.6 文字ぶん */
+const uiLen = (x) => [...x].reduce((n, c) => n + (c.charCodeAt(0) < 256 ? 0.6 : 1), 0)
+/* 1行は32文字まで。超えると勝手に折り返されるので、先に短くする */
+const uiCut = (x, n) => { const a = [...x]; return a.length > n ? a.slice(0, Math.max(1, n - 2)).join("") + ".." : x }
 /* 長い行を max 文字(全角)で折り返す。英語は単語の途中で切らない */
 function uiWrap(x, max) {
   const out = []
   let a = ""
   for (const c of x) {
-    if (uiLen(a + c) > max && !/[、。」）,.)]/.test(c)) { const k = a.lastIndexOf(" "), en = /[A-Za-z0-9]/.test(c) && k > a.length / 3; out.push(en ? a.slice(0, k) : a); a = en ? a.slice(k + 1) : "" }
+    if ((uiLen(a + c) > max || a.length > 30) && (a.length > 31 || !/[、。」）,.)]/.test(c))) { const k = a.lastIndexOf(" "), en = /[A-Za-z0-9]/.test(c) && k > a.length / 3; out.push(en ? a.slice(0, k) : a); a = en ? a.slice(k + 1) : "" }
     a += c
   }
   return out.concat(a)
 }
-/* 暗い背景用の色を、白いウィンドウの上でも読める濃さにする */
-const uiInk = (c) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(c.slice(i, i + 2), 16) * 0.5).toString(16).padStart(2, "0")).join("")
+/* 画面に文字を出す。left / top は画面の中心から見た位置(px)で、文字の左端と、文字の板の上端（1行目はその 22px 下）。lines は [部品の配列, ...] で、null なら消す。
+   文字の板は「対象の右 0.6 ブロック、上端が対象の 2.1 ブロック上」に、見る人から見て真横に出る。その分を逆算して対象を置く */
+function uiPut(p, q, lines, left, top, bg) {
+  const D = p.desk, key = lines ? JSON.stringify([lines, left, top]) : "", size = (a) => parseFloat(a.style.fontSize)
+  if (key === q.key) return true
+  if (!lines) { if (did("setOtherEntitySetting", p.id, q.e, "multilineTextBox", null)) q.key = key; return }
+  const wide = Math.max(...lines.map((l) => l.reduce((n, a) => n + size(a) * (a.icon ? 1 : uiLen(a.str)), 0))) + 90, high = lines.reduce((n, l) => n + Math.max(...l.map(size)) + 30, 22)
+  const x = (left - 15 + wide / 2) / 320, far = Math.hypot(x, UI_Z), k = 0.6 + wide / 640, a = Math.atan2(x, UI_Z) - Math.asin(Math.min(0.95, k / far)), d = Math.sqrt(Math.max(0.1, far * far - k * k))
+  const content = lines.flatMap((l, i) => (i < lines.length - 1 ? l.concat(st("\n", "#FFFFFF", 10)) : l))
+  if (moveMesh(q.e, D.at(d * Math.sin(a), D.y + top / 320 - 2.1 + W.pcText[0], D.cam + d * Math.cos(a)), 0.001)
+    && did("setOtherEntitySetting", p.id, q.e, "multilineTextBox", { content, backgroundColor: bg || "rgba(0, 0, 0, 0)", animateIn: false, visibleThroughWalls: true })) q.key = key
+}
 /* 今のページを組み立てて画面へ反映する。変わった部分だけ送る */
 function deskShow(p) {
   const D = p.desk, T = (a, b) => t(p.id, a, b)
@@ -1531,25 +1565,19 @@ function deskShow(p) {
   const n = D.items.length, pages = Math.max(1, Math.ceil(n / 7))
   D.sel = clamp(D.sel, 0, Math.max(0, n - 1)); D.off = clamp(D.off, 0, (pages - 1) * 7)
   D.more = pages > 1
-  const z = (n) => Math.max(4, Math.round(n * W.pcText[1])), PX = 1080, place = (q, R) => { q.at = [R[0] * D.w, D.y + R[1] * D.h]; const a = D.at(q.at[0], q.at[1] + W.pcText[0], -0.7); return did("setPosition", q.e, a[0], a[1], a[2]) }
-  const icon = (i, c, n) => ({ icon: i, style: { color: c, fontSize: z(n) + "px" } }), tag = (e, info) => did("setOtherEntitySetting", p.id, e, "nameTagInfo", info && Object.assign({ backgroundColor: "rgba(0, 0, 0, 0)", minLighting: 1 }, info))
+  const z = (n) => Math.max(8, Math.round(n * W.pcText[1])), icon = (i, c, n) => ({ icon: i, style: { color: c, fontSize: z(n) + "px" } }), txt = (x, c, n) => st(x, c, z(n), "700"), WHITE = "#FFFFFF"
   /* ホームとウィンドウの切り替え。同じボタンを並べ直す */
   const mode = home ? "home" : "win"
   if (D.mode !== mode) {
     let ok = true
-    for (const k of ["win", "bar", "title"]) ok = did("setOtherEntitySetting", p.id, D.fix[k].e, "canSee", !home) && ok
-    ok = place(D.fix.title, uiRect("title", 0, home)) && ok
-    ok = place(D.fix.tray, uiRect("tray", 0, home)) && ok
-    ok = place(D.text, uiRect("body", 0, home)) && ok
+    for (const k of ["win", "bar"]) ok = did("setOtherEntitySetting", p.id, D.fix[k].e, "canSee", !home) && ok
     for (const x of D.ui) {
       const R = uiRect(x.k, x.i, home)
-      x.key = x.tkey = ""; x.rect = R
+      x.key = ""; x.tkey = null; x.rect = R
       if (!R) continue
-      const a = D.at(R[0] * D.w, D.y + R[1] * D.h, -0.66)
       x.o.width = R[2] * D.w; x.o.height = R[3] * D.h
-      ok = did("setPosition", x.e, a[0], a[1], a[2]) && place(x.txt, R) && ok
+      ok = moveMesh(x.e, D.at(R[0] * D.w, D.y + R[1] * D.h, -0.66), x.o.height) && ok
     }
-    D.key = D.tkey = D.bkey = ""
     if (ok) D.mode = mode
   }
   for (const x of D.ui) {
@@ -1559,49 +1587,49 @@ function deskShow(p) {
       show = !!q
       if (q) {
         a = q.t; b = q.s || ""; i = q.i || null
-        if (home) { const A = APPS[q.go[0]]; i = A[0]; c = q.off ? UI_COLOR.off : on ? A[1].map((v) => Math.min(255, v + 34)) : A[1] }
+        if (home) { const A = APPS[q.go[0]]; i = A[0]; c = q.off ? UI_COLOR.off : on ? A[1].map((v) => Math.min(255, v + 40)) : A[1] }
         else c = q.off ? UI_COLOR.off : on ? UI_COLOR.sel : q.hot ? UI_COLOR.hot : UI_COLOR.idle
       }
     } else if (x.k === "back") { const up = D.stack.length && !busyNow; a = up ? T("戻る", "Back") : T("席を立つ", "Leave"); i = up ? "arrow-left" : "door-open" }
     else if (x.k === "next") { show = show && D.more; a = show ? T("次のページ ", "Next page ") + (D.off / 7 + 1) + "/" + pages : ""; i = "arrow-right" }
     else { show = show && !busyNow; c = UI_COLOR.close; i = show ? "xmark" : null }
-    const key = show + c.join(), tkey = show ? [a, b, i, on].join("|") : ""
+    const key = show + c.join()
     if (key !== x.key && did("updateMeshEntity", x.e, "Box", Object.assign({}, x.o, { emissiveColor: c })) && did("setOtherEntitySettings", p.id, x.e, { canSee: show, interactable: show })) x.key = key
-    if (tkey === x.tkey && x.tkey !== "") continue
-    if (tkey === "" && x.tkey === "" && x.blank) continue
-    let info = null
-    if (show && home && q) {
-      const f = Math.min(1, R[2] * PX * 0.94 / (uiLen(a) * 21))
-      info = { content: [icon(i, "#FFFFFF", 46)], subtitle: [st(a, "#FFFFFF", z(21 * f), "700")], subtitleBackgroundColor: "rgba(0, 0, 0, 0)" }
-      if (q.b) info.content.push(st(" " + q.b, "#FFE066", z(20), "700"))
-    } else if (show) {
-      const f = Math.min(1, R[2] * PX * 0.92 / (uiLen(a) * 22 + uiLen(b) * 17 + (i ? 30 : 0) + 14))     /* 長い題名は枠に入るまで小さくする */
-      /* 1行だと小さくなりすぎる時は、補足を2行目に回す */
-      if (b && f < 0.8) { const f1 = Math.min(0.86, R[2] * PX * 0.92 / (uiLen(a) * 22 + (i ? 30 : 0) + 14)); info = { content: (i ? [icon(i, "#FFFFFF", 22 * f1)] : []).concat(st((i ? " " : "") + a, "#FFFFFF", z(22 * f1), "700")), subtitle: [st(b, "#E2ECFF", z(Math.min(15, R[2] * PX * 0.92 / uiLen(b))))], subtitleBackgroundColor: "rgba(0, 0, 0, 0)" } }
-      else info = { content: (i ? [icon(i, "#FFFFFF", 22 * f)] : []).concat(a ? [st((i ? " " : "") + a, "#FFFFFF", z(22 * f), "700")] : [], b ? [st("  " + b, "#E2ECFF", z(17 * f))] : []) }
+    if (!show) { uiPut(p, x.txt, null); continue }
+    const prompt = a || T("閉じる", "Close"), W0 = R[2] * UI_W, L = (R[0] - R[2] / 2) * UI_W, cy = R[1] * UI_H, tc = q && q.off ? "#B4BAC6" : WHITE
+    if (x.tkey !== prompt && did("setOtherEntitySetting", p.id, x.e, "interactionPrompt", prompt)) x.tkey = prompt
+    if (home && q) {
+      /* アプリのアイコン。空白で幅を足して中央に寄せる */
+      const s = Math.min(44, (W0 - 34) / uiLen(a)), pad = (n) => st(" ".repeat(Math.max(1, Math.round(n / 9.6))), WHITE, 16)
+      uiPut(p, x.txt, [[pad((W0 - 150) / 2 - 15), icon(i, tc, 150)].concat(q.b ? txt(q.b, "#FFE066", Math.min(44, 74 / uiLen(q.b))) : []), [pad((W0 - uiLen(a) * s) / 2 - 15), txt(a, tc, s)]], L + 15, cy + 134)
+      continue
     }
-    if (tag(x.txt.e, info) && (!show || did("setOtherEntitySetting", p.id, x.e, "interactionPrompt", a || T("閉じる", "Close")))) { x.tkey = tkey; x.blank = !show }
+    /* 1行に入らない時は、補足を2行目に回す */
+    const f = (a, n, max) => Math.min(max, (W0 - 50 - (i ? n + 16 : 0)) / Math.max(1, uiLen(a))), b1 = b.replace(/ {2,}/g, " "), one = " " + a + (b ? "  " + b1 : ""), s = f(one, 52, 48)
+    if (x.k === "close") uiPut(p, x.txt, [[icon(i, WHITE, 54)]], L + W0 / 2 - 27, cy + 49)
+    else if (!b || (s >= 34 && one.length < 32)) uiPut(p, x.txt, [(i ? [icon(i, tc, 52)] : []).concat(txt((i ? " " : "") + uiCut(a, 30), tc, b ? s : f(" " + a, 52, 48)), b ? txt("  " + b1, "#C9DBFF", Math.min(s, 38)) : [])], L + 22, cy + 48)
+    else { const n = uiCut((i ? " " : "") + a, 31), u = uiCut("  " + b, 32); uiPut(p, x.txt, [(i ? [icon(i, tc, 40)] : []).concat(txt(n, tc, f(n, 40, 38))), [txt(u, "#C9DBFF", Math.min(28, (W0 - 50) / uiLen(u)))]], L + 22, cy + 76) }
   }
   /* タイトルバーとタスクバー */
-  const app = APPS[PAGE_APP[D.page] || D.page] || APPS.system, tf = Math.min(1, 800 / (uiLen(g.title) * 25 + 40)), tk = home ? "" : app[0] + g.title
-  if (tk && tk !== D.tkey && tag(D.fix.title.e, { content: [icon(busyNow ? "video" : app[0], "#FFFFFF", 25 * tf), st("  " + g.title, "#FFFFFF", z(25 * tf), "700")] })) D.tkey = tk
+  const app = APPS[PAGE_APP[D.page] || D.page] || APPS.system, bc = app[1].map((v) => Math.round(v * 0.62))
+  if (!home && D.bar !== bc.join() && did("updateMeshEntity", D.fix.bar.e, "Box", Object.assign({}, D.fix.bar.o, { emissiveColor: bc }))) D.bar = bc.join()
+  uiPut(p, D.fix.title, home ? null : [[icon(busyNow ? "video" : app[0], WHITE, 52), txt(" " + uiCut(g.title, 30), WHITE, 48)]], -0.365 * UI_W, 0.44 * UI_H + 47)
   const m = Math.floor(nowMs() / 60000) + (p.lang === "jp" ? 540 : 0), hm = Math.floor(m / 60) % 24 + ":" + String(m % 60).padStart(2, "0") + (p.lang === "jp" ? "" : " UTC")
-  const tray = [J ? (J.up ? T("アップロード中 ", "Uploading ") : T("書き出し中 ", "Rendering ")) + Math.floor(jobPct(J, nowMs())) + "%   " : "", fmt(p, p.subs - hidden(p, "subs")) + "   ", comma(p.coins - hidden(p, "coins")) + "   ", hm], bk = tray.join("|")
-  if (bk !== D.bkey && tag(D.fix.tray.e, { content: (tray[0] ? [st(tray[0], "#7CFC8A", z(19), "700")] : []).concat(icon("user-group", "#9FE0FF", 19), st(" " + tray[1], "#FFFFFF", z(19), "700"), icon("coins", "#FFD700", 19), st(" " + tray[2], "#FFFFFF", z(19), "700"), st(hm, "#FFFFFF", z(21), "700")) })) D.bkey = bk
-  /* 説明の文章。白い紙に濃い文字 */
-  const q = D.items[D.sel], L = [], max = home ? 17 : 24
-  if (home) L.push([g.title, "#123A78", "700"])
-  for (const l of g.body || []) if (l !== "") { const a = Array.isArray(l) ? l[0] : l; for (const y of uiWrap(a, max)) L.push([y, Array.isArray(l) ? uiInk(l[1]) : "#1B2230", Array.isArray(l) ? "700" : ""]) }
-  /* 文字とボタンの位置がずれて見える端末でも、今どれを選んでいるか分かるようにする */
-  if (q) for (const y of uiWrap(T("[選択中] ", "[Selected] ") + q.t, max)) L.push([y, "#1560C8", "700"])
-  const size = Math.min(21, Math.floor((home ? 460 : 480) / (L.length * 1.4))), C = L.flatMap((l, j) => {
-    const e = j < L.length - 1 ? "\n" : "", bar = /^(\|*)(\.*) (?=\d)/.exec(l[0])     /* 棒グラフの行は、棒だけ色を付ける */
-    return bar ? [st(bar[1], "#1874F0", z(size), "700"), st(bar[2] + " ", "#A8B0BE", z(size), "700"), st(l[0].slice(bar[0].length) + e, "#1B2230", z(size))] : [st(l[0] + e, l[1], z(j === 0 && home ? size + 3 : size), l[2])]
-  }).filter((l) => l.str), k = JSON.stringify(C)
-  if (k !== D.key && did("setOtherEntitySetting", p.id, D.text.e, "multilineTextBox", { content: C, backgroundColor: home ? "rgba(255, 255, 255, 0.92)" : "rgba(236, 240, 247, 1)", animateIn: false, visibleThroughWalls: true })) D.key = k
+  const tray = (J ? [txt((J.up ? T("アップロード ", "Upload ") : T("書き出し ", "Render ")) + Math.floor(jobPct(J, nowMs())) + "%  ", "#7CFC8A", 36)] : []).concat(icon("user-group", "#9FE0FF", 40), txt(" " + fmt(p, p.subs - hidden(p, "subs")) + " ", WHITE, 36), icon("coins", "#FFD700", 40), txt(" " + fmt(p, p.coins - hidden(p, "coins")) + " ", WHITE, 36), txt(hm, WHITE, 40))
+  uiPut(p, D.fix.tray, [tray], 0.485 * UI_W - tray.reduce((n, a) => n + parseFloat(a.style.fontSize) * (a.icon ? 1 : uiLen(a.str)), 0), -0.455 * UI_H + 44)
+  /* 説明の文章 */
+  const q = D.items[D.sel], L = [], max = home ? 15 : 21
+  if (home) L.push([g.title, "#8FD0FF"])
+  for (const l of g.body || []) if (l !== "") { const a = Array.isArray(l) ? l[0] : l; for (const y of uiWrap(a, max)) L.push([y, Array.isArray(l) ? l[1] : "#EEF3FF"]) }
+  if (q) for (const y of uiWrap(T("[選択中] ", "[Selected] ") + q.t, max)) L.push([y, "#7FC4FF"])
+  const size = Math.min(home ? 40 : 46, Math.floor((home ? 1130 : 1040) / L.length) - 30)
+  uiPut(p, D.text, L.map((l) => {
+    const bar = /^(\|*)(\.*) (?=\d)/.exec(l[0])     /* 棒グラフの行は、棒だけ色を付ける */
+    return bar ? [txt(bar[1], "#4AA3FF", size), txt(bar[2] + " ", "#5F6B84", size), txt(l[0].slice(bar[0].length), "#EEF3FF", size)].filter((a) => a.str) : [txt(l[0], l[1], size)]
+  }), (home ? 0.17 : -0.465) * UI_W, (home ? 0.44 : 0.36) * UI_H, home ? "rgba(12, 18, 36, 0.8)" : null)
 }
 /* 文字の位置と大きさを変えた時、開いている画面にもすぐ反映する */
-function deskRetext(p) { if (p.desk) { p.desk.mode = ""; deskShow(p) } }
+function deskRetext(p) { const D = p.desk; if (D) { for (const q of [D.text, D.fix.title, D.fix.tray].concat(D.ui.map((x) => x.txt))) q.key = null; deskShow(p) } }
 function deskGo(p, page, arg) { const D = p.desk; if (!D) return; D.stack.push([D.page, D.arg, D.sel, D.off]); D.page = page; D.arg = arg; D.sel = D.off = 0 }
 function deskSwap(p, page, arg) { const D = p.desk; if (!D) return; D.page = page; D.arg = arg; D.sel = D.off = 0 }
 function deskHome(p) { const D = p.desk; if (!D) return; D.stack = []; D.page = "home"; D.arg = null; D.sel = D.off = 0; D.dirty = true }
@@ -2175,7 +2203,7 @@ function tickTrend(now) {
 /* 事務所データはロビーDBに保存。プレイヤー側にも所属を持たせ、別ロビーでも自動で復元する */
 function loadAgencies() {
   const g = (k) => api.getLobbyDbValue(KEY(k))
-  const z = parse(g("pctext"), null)
+  const z = parse(g("pctext2"), null)
   if (Array.isArray(z) && isFinite(z[0]) && z[1] > 0) W.pcText = [Number(z[0]), Number(z[1])]
   const i = parse(g("agidx"), { a: [], d: [] })
   AG.idx = Array.isArray(i.a) ? i.a : []
@@ -2542,7 +2570,7 @@ function refreshBoards() {
     if (!p.loaded) continue
     const c = b.make(p), k = JSON.stringify(c)
     if (b.last[id] === k) continue
-    if (did("setOtherEntitySetting", id, b.eid, "multilineTextBox", { content: c, backgroundColor: "rgba(0, 0, 0, 0.75)", animateIn: false, visibleThroughWalls: false })) b.last[id] = k
+    if (did("setOtherEntitySetting", id, b.eid, "multilineTextBox", { content: c, backgroundColor: "rgba(0, 0, 0, 0.75)", animateIn: false, visibleThroughWalls: true })) b.last[id] = k
   }
 }
 function showVideos(p) {
@@ -2762,7 +2790,7 @@ function command(p, text) {
       const a = rest.split(/\s+/).filter(Boolean).map(Number)
       if (!a.length || a.some((n) => !isFinite(n))) return say(p, "PCの文字の位置と大きさ: !pctext 高さ 大きさ（例: !pctext -0.2 0.8）。今は " + W.pcText.join(" "), "PC text position and size: !pctext <up> <size> (e.g. !pctext -0.2 0.8). Now " + W.pcText.join(" "))
       W.pcText = [clamp(a[0], -3, 3), clamp(a[1] || W.pcText[1], 0.2, 4)]
-      call("setLobbyDbValue", KEY("pctext"), JSON.stringify(W.pcText))
+      call("setLobbyDbValue", KEY("pctext2"), JSON.stringify(W.pcText))
       for (const id in P) deskRetext(P[id])
       return say(p, "PCの文字を 高さ " + W.pcText[0] + "、大きさ " + W.pcText[1] + " にしました", "PC text set to up " + W.pcText[0] + ", size " + W.pcText[1], "#7CFC8A")
     }
@@ -3124,16 +3152,17 @@ function townMeshes() {
     setLabel(box([m[0], m[1] + 1.6, m[2]], 0.5, 1.2, 0.5, [40, 40, 48], [70, 70, 90], G.place[0] + " / " + G.place[1]), T(n + G.place[0] + "（" + G.jp + "）", n + G.place[1] + " (" + G.en + ")"), T(G.how[0], G.how[1]), null, G.color)
   }))
   npc(mid([6, 1, -4]), "general", T("案内係", "Guide"), T("右クリックで遊び方", "Interact for help"), T("遊び方を聞く", "Ask for help"), { k: "guide" }, "#7CFC8A")
-  /* 掲示板 */
+  /* 掲示板。文字は小さな箱の右 0.6 ブロックから始まり、箱の 2.1 ブロック上が上端になるので、箱は黒い板の左外に置く。
+     斜めから見ると板にめり込むため、壁越しに表示し、遠くでは消す */
   const board = (x, title, make) => add(() => {
-    const e = box(at(x + 0.5, 2.6, -4.3), 0.3, 0.3, 0.1, [200, 200, 210], null, title[0] + " / " + title[1])
+    const e = mkMesh("Box", boxOpts(0.02, 0.02, 0.02, [20, 20, 24], null, 20), at(x + 2.45, 2.75, -3.6), title[0] + " / " + title[1])
     if (e === null) return
-    boards.push({ eid: e, last: {}, make: (p) => [st(tp(p, title) + "\n", "#FFD700", 16, "700")].concat(make(p)) })
+    boards.push({ eid: e, last: {}, make: (p) => [st(tp(p, title) + "\n", "#FFD700", 46, "700")].concat(make(p)) })
   })
-  board(1, ["事務所ランキング（総登録者数）", "Agency ranking (total subs)"], (p) => agRankLines(p, 6).map((l) => st(l + "\n", "#FFFFFF", 13)))
+  board(1, ["事務所ランキング（総登録者数）", "Agency ranking (total subs)"], (p) => agRankLines(p, 6).map((l) => st(l + "\n", "#FFFFFF", 38)))
   board(11, ["クリエイターランキング", "Top creators"], (p) => {
     const now = nowMs(), g = trendAt(now)
-    return [st(t(p.id, "今のトレンド: ", "Trending: ") + gName(p, g) + " x2.0\n", GENRES[g].color, 14, "700")].concat(rankLines(p, "subs", t(p.id, "人", " subs")).map((l) => st(l + "\n", "#FFFFFF", 13)))
+    return [st(t(p.id, "今のトレンド: ", "Trending: ") + gName(p, g) + " x2.0\n", GENRES[g].color, 38, "700")].concat(rankLines(p, "subs", t(p.id, "人", " subs")).map((l) => st(l + "\n", "#FFFFFF", 38)))
   })
   /* 1. アスレチック */
   npc(mid(CFG.spots.challenge.start), "trader_blue", T("アスレチック受付", "Obby desk"), T("ここから挑戦開始", "Start the climb here"), T("挑戦を始める", "Start climbing"), { k: "ch" }, GENRES[0].color)
@@ -3202,7 +3231,7 @@ function mainTick() {
   for (let i = 0; i < 3 && jobs.length && !nearLimit(); i++) guard("job", jobs.shift())()
   if (W.ready && n % 5 === 0) { const r = rooms.findIndex((x, i) => x.dirty && (i + n) % 3 === 0); if (r >= 0) renderRoom(r) }
   if (n % 40 === 0) syncPlayers()
-  if (n % 20 === 0) tickTrend(now)
+  if (n % 20 === 0) { tickTrend(now); leanCheck() }
   if (n % 60 === 7) refreshBoards()
   if (n % 200 === 11) refreshRoomSigns()
   if (n % 200 === 101) saveAgencies()

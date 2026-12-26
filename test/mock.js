@@ -47,7 +47,7 @@ function makeWorld(opts = {}) {
     if (!isEnt(eid)) bad("setting on unknown entity " + eid)
     if (!ESET.has(k)) bad("unknown entity setting " + k)
     if (k === "nameTagInfo" && v !== null) { for (const q in v) if (!["content", "subtitle", "backgroundColor", "subtitleBackgroundColor", "minLighting"].includes(q)) bad("nameTag key " + q); text(viewer, v.content, "nameTag"); if (v.subtitle) text(viewer, v.subtitle, "nameTagSub") }
-    if (k === "multilineTextBox") text(viewer, v.content, "textBox")
+    if (k === "multilineTextBox" && v !== null) text(viewer, v.content, "textBox")
     if (k === "interactionPrompt") text(viewer, v, "prompt")
     const E = isEnt(eid);
     (E.seen[viewer] || (E.seen[viewer] = {}))[k] = v
@@ -241,7 +241,22 @@ function makeWorld(opts = {}) {
     throw new Error("ページを送っても出ない " + re)
   }
   w.nav = (id, ...res) => { w.sit(id); w.tick(6); const p = w.g.P[id]; while (p.desk && p.desk.stack.length) w.press(id, p.desk.ui.find((x) => x.k === "back")); let r; for (const q of res) r = w.click(id, q); return r }
-  w.body = (id) => { const D = w.g.P[id].desk; w.g.deskShow(w.g.P[id]); const tag = w.meshes[D.fix.title.e].seen[id]; return (tag.canSee ? tag.nameTagInfo.content[1].str + "\n" : "") + w.meshes[D.text.e].seen[id].multilineTextBox.content.map((q) => q.str).join("") }
+  w.lines = (id, e) => { const v = w.meshes[e].seen[id] && w.meshes[e].seen[id].multilineTextBox, L = [[]]; if (!v) return []; for (const q of v.content) if (q.str === "\n") L.push([]); else L[L.length - 1].push(q); return L }
+  w.body = (id) => { const D = w.g.P[id].desk; w.g.deskShow(w.g.P[id]); return w.lines(id, D.fix.title.e).concat(w.lines(id, D.text.e)).map((l) => l.map((q) => q.str || "").join("").trim()).join("\n") }
+  /* 本体の描き方をまねて、画面のどこに出るかを求める。値は、カメラの中心からの角度の正接（右と上が正）。
+     箱は座標が底の中心。文字の板は見る人から見て右に 0.6 + 幅の半分ずれ、上端が +2.1、1px = 1/320 ブロック */
+  const px = (q) => parseFloat(q.style.fontSize), em = (x) => [...x].reduce((n, c) => n + (c.charCodeAt(0) < 256 ? 0.6 : 1), 0)
+  const seen = (id, x, y, z, a, b) => { const c = w.players[id].opt.gameCamera, f = c.lookDirection[2], d = (z - c.position[2]) * f, X = (x - c.position[0]) * f, Y = y - c.position[1]; if (d <= 0.05) bad("カメラの後ろに出ている"); return [(X + a[0]) / d, (X + a[1]) / d, (Y + b[0]) / d, (Y + b[1]) / d] }
+  w.boxRect = (id, e) => { const m = w.meshes[e]; return seen(id, m.pos[0], m.pos[1], m.pos[2], [-m.o.width / 2, m.o.width / 2], [0, m.o.height]) }
+  w.textRect = (id, e) => {
+    const L = w.lines(id, e), c = w.players[id].opt.gameCamera.position, m = w.meshes[e].pos, big = (l) => Math.max(...l.map(px))
+    const wide = L.map((l) => l.reduce((n, q) => n + px(q) * (q.icon ? 1 : em(q.str)), 0)), W = Math.max(...wide) + 90, H = L.reduce((n, l) => n + big(l) + 30, 22)
+    for (const l of L) { const n = l.reduce((n, q) => n + (q.icon ? 1 : [...q.str].length), 0); if (n > 32) bad("32文字を超えて折り返される " + n + ": " + l.map((q) => q.str || "").join("")) }
+    if (W > 2048 || H > 2048) bad("文字の画像が大きすぎる")
+    const dx = c[0] - m[0], dz = c[2] - m[2], n = Math.hypot(dx, dz), k = W / 640 + 0.6, last = L[L.length - 1]
+    const skip = (l) => { let n = 0; for (const q of l) { if (q.str && !q.str.trim()) n += px(q) * em(q.str); else break } return n }, left = Math.min(...L.map(skip))
+    return seen(id, m[0] - k * dz / n, m[1] + 2.1 - H / 640, m[2] + k * dx / n, [(-W / 2 + 15 + left) / 320, (-W / 2 + 15 + Math.max(...wide)) / 320], [(-H / 2 + 8 + 11) / 320, (H / 2 - 22) / 320])
+  }
   /* 素材と種類を選んで編集を始める */
   w.make = (id, style, re) => { w.sit(id); w.nav(id, /^(動画編集|Video editor)$/); if (w.g.P[id].desk && !w.g.P[id].desk.items.length) return "cannot"; w.click(id, re || /./); return w.click(id, style === "short" ? /ショート動画を作る|Make a Short/ : /長尺動画を作る|Make a long/) }
   w.at = (id, rel, dy = 0) => { const m = w.g.mid(rel); w.players[id].pos = [m[0], m[1] + dy, m[2]] }
