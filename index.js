@@ -234,24 +234,27 @@ const HOME_STEPS = {
    parts: ["b", du, y, dv, ブロック名] / ["m", du, y中心, dv, 幅, 高さ, 奥行, 色かブロック名, 発光色, "pc" "screen" "led" "win" "task" は操作対象] / ["f", du, dv, 床ブロック] */
 const PC_PRICE = [0, 0, 1500, 12000, 90000, 600000]
 const PC_GLOW = [null, [90, 160, 255], [90, 255, 170], [255, 190, 70], [255, 90, 200], [255, 230, 120]]
+const PC_WALL = [null, [32, 104, 190], [16, 128, 120], [40, 84, 200], [128, 48, 170], [196, 120, 30]]     /* 壁紙の色 */
 const PC_DESK = [null, "Maple Wood Planks", "Gray Concrete", "Black Concrete", "Purple Concrete", "Block of Quartz"]
 /* 本体ケースの表面。ブロックの模様をそのまま貼る */
 const PC_CASE = [null, "White Chalk", "Light Gray Concrete", "Black Concrete", "Obsidian", "Block of Quartz"]
 const PC_KEYS = [null, [226, 218, 196], [70, 72, 78], [28, 28, 34], [30, 26, 40], [235, 235, 240]]
 /* PCの立体モデル。Lvが上がると画面が広く、枠が細くなる。中心は机の中央、v+ が奥 */
 function pcModel(lv) {
-  const w = 0.98 + lv * 0.16, h = 0.62 + lv * 0.04, rim = 0.16 - lv * 0.022, y = 2.32 + h / 2, dark = lv === 1 ? [214, 204, 180] : [18, 18, 22]
+  const w = 1.38 + lv * 0.12, h = 0.8 + lv * 0.055, rim = 0.18 - lv * 0.022, y = 2.24 + h / 2, x = -0.3, dark = lv === 1 ? [214, 204, 180] : [18, 18, 22]
+  /* 最後の 1 は、メッシュが足りない時にも残す主要な部品 */
   return [
-    ["m", 0, 2.02, 0.28, 0.5, 0.04, 0.32, dark, null, "pc"],                                  /* 台座 */
-    ["m", 0, 2.2, 0.33, 0.1, 0.36, 0.06, dark, null, "pc"],                                   /* 支柱 */
-    ["m", 0, y, 0.26, w, h, 0.07, dark, null, "pc"],                                          /* 画面の枠 */
-    ["m", 0, y, 0.215, w - rim, h - rim, 0.03, [12, 12, 16], PC_GLOW[lv], "screen"],          /* 液晶 */
-    ["m", -0.05, 2.025, -0.2, 0.66, 0.05, 0.22, PC_KEYS[lv], lv >= 3 ? PC_GLOW[lv].map((c) => Math.round(c * 0.35)) : null, "pc"],     /* キーボード */
-    ["m", 0.45, 2.03, -0.2, 0.1, 0.06, 0.16, PC_KEYS[lv], null, "pc"],                        /* マウス */
-    ["m", 1.2, 2.43, 0.05, 0.36, 0.86, 0.76, PC_CASE[lv], null, "pc"],                        /* 本体ケース */
-    ["m", 1.2, 2.43, -0.34, lv >= 3 ? 0.24 : 0.05, lv >= 3 ? 0.7 : 0.05, 0.03, [30, 30, 36], PC_GLOW[lv], "led"],    /* 電源ランプ、Lv3からは光るファン */
-    ["m", 0, y + 0.03, 0.19, (w - rim) * 0.62, (h - rim) * 0.6, 0.02, [12, 12, 16], [4, 4, 6], "win"],     /* 画面の中のウィンドウ。書き出し中は進捗バーになる */
-    ["m", 0, y - (h - rim) / 2 + 0.03, 0.19, w - rim, 0.06, 0.02, [12, 12, 16], [4, 4, 6], "task"]          /* タスクバー */
+    ["m", x, 2.02, 0.28, 0.62, 0.04, 0.36, dark, null, "pc"],                                 /* 台座 */
+    ["m", x, 2.16, 0.36, 0.12, 0.3, 0.06, dark, null, "pc"],                                  /* 支柱 */
+    ["m", x, y, 0.26, w, h, 0.08, dark, null, "pc", 1],                                       /* 画面の枠 */
+    ["m", x, y, 0.21, w - rim, h - rim, 0.03, [12, 12, 16], PC_WALL[lv], "screen", 1],        /* 液晶 */
+    ["m", x, 2.025, -0.24, 0.94, 0.05, 0.3, PC_KEYS[lv], null, "pc", 1],                      /* キーボード */
+    ["m", 0.36, 2.035, -0.24, 0.13, 0.07, 0.2, PC_KEYS[lv], null, "pc"],                      /* マウス */
+    ["m", 1.2, 2.52, 0.06, 0.42, 1.04, 0.8, PC_CASE[lv], null, "pc", 1],                      /* 本体ケース */
+    ["m", 1.2, lv >= 3 ? 2.52 : 2.9, -0.35, lv >= 3 ? 0.28 : 0.24, lv >= 3 ? 0.84 : 0.05, 0.03, [30, 30, 36], PC_GLOW[lv], "led"],    /* 電源ランプ、Lv3からは光るファン */
+    ["m", x, y + 0.03, 0.185, (w - rim) * 0.62, (h - rim) * 0.6, 0.02, [12, 12, 16], [4, 4, 6], "win"],     /* 画面の中のウィンドウ。書き出し中は進捗バーになる */
+    ["m", x, y - (h - rim) / 2 + 0.04, 0.185, w - rim, 0.08, 0.02, [12, 12, 16], [4, 4, 6], "task"],        /* タスクバー */
+    ["m", x, 2.055, -0.24, 0.86, 0.03, 0.22, lv === 2 || lv === 1 ? [250, 246, 232] : [58, 60, 70], lv >= 3 ? PC_GLOW[lv].map((c) => Math.round(c * 0.6)) : null, "pc"]     /* キーの面。Lv3からは光る */
   ]
 }
 /* 内部パーツ。Lvは1-5で、PC本体のLv+1まで取り付けられる */
@@ -660,7 +663,7 @@ function renderRoom(r) {
   if (p) {
     for (const it of p.items) {
       if (it.u == null) continue
-      const parts = ITEMS[it.t].parts(it.lv).filter((a) => a[0] !== "m" || it.t === "pc" || !R.tight), sig = (R.tight && it.t !== "pc" ? "-" : "") + it.t + it.lv + "@" + it.u + "," + it.v
+      const parts = ITEMS[it.t].parts(it.lv).filter((a) => a[0] !== "m" || !R.tight || a[10]), sig = (R.tight ? "-" : "") + it.t + it.lv + "@" + it.u + "," + it.v
       for (const a of parts) {
         if (a[0] === "b") want[(it.u + a[1]) + "," + a[2] + "," + (it.v + a[3])] = a[4]
         else if (a[0] === "f") want[(it.u + a[1]) + ",0," + (it.v + a[2])] = a[3]
@@ -682,7 +685,7 @@ function renderRoom(r) {
     for (const w of AWARDS) {
       if (!(p.shields & w.bit)) continue
       want[w.u + ",4,10"] = w.block
-      sigs["award" + w.bit] = () => {
+      if (!R.tight) sigs["award" + w.bit] = () => {
         const m = mid(roomRel(r, w.u, 4, 9))
         return [box([m[0], m[1] + 0.5, m[2] + 0.46 * flip], 0.5, 0.34, 0.06, [220, 30, 40], [150, 10, 20])]
       }
@@ -1283,11 +1286,11 @@ function pcView(p) {
     const g = p.run.g, play = g === GAMING, n = play ? GAMES[p.run.x - 1] : null
     return { glow: play ? [70, 90, 220] : g === ART ? [235, 235, 225] : PC_GLOW[pc.lv], led: play ? [255, 60, 200] : PC_GLOW[pc.lv], id: "rec", win: play ? [120, 230, 160] : [250, 190, 210], jp: play ? "『" + n.jp + "』を実況中" : GENRES[g].jp + "を収録中", en: play ? "Playing " + n.en : "Recording: " + GENRES[g].en }
   }
-  if (p.desk) return { glow: PC_GLOW[pc.lv].map((q) => Math.round(q * 0.35)), led: PC_GLOW[pc.lv], id: "use", win: [16, 20, 30], sw: 1.55, sh: 1.5, task: [10, 12, 18], jp: J ? (J.up ? "アップロード中" : "書き出し中") : "PCを操作中", en: J ? (J.up ? "Uploading" : "Rendering") : "Using the PC" }
+  if (p.desk) return { glow: PC_WALL[pc.lv], led: PC_GLOW[pc.lv], id: "use", win: [238, 242, 250], sw: 1.5, sh: 1.35, jp: J ? (J.up ? "アップロード中" : "書き出し中") : "PCを操作中", en: J ? (J.up ? "Uploading" : "Rendering") : "Using the PC" }
   if (J) { const x = Math.floor(jobPct(J, nowMs()) / 10) * 10, up = J.up; return { glow: up ? [60, 140, 240] : [60, 200, 120], led: PC_GLOW[pc.lv], id: (up ? "up" : "render") + x, win: [240, 245, 255], sw: 0.08 + x * 0.0135, sh: 0.25, jp: up ? "アップロード中" : "書き出し中", en: up ? "Uploading" : "Rendering", sub: () => x + "%" } }
   if (c.st === "sleep") return { glow: [6, 8, 16], led: [60, 40, 10], id: "sleep" }
   if (p.misc.flame) return { glow: [190, 50, 30], led: [255, 60, 30], id: "flame", win: [255, 225, 120], jp: "通知が殺到中", en: "Flooded with comments" }
-  return { glow: PC_GLOW[pc.lv], led: PC_GLOW[pc.lv], id: "desk" + pc.lv, win: [238, 242, 250], jp: "チャンネル管理", en: "Channel studio", sub: (q) => t(q.id, "登録者 ", "Subs ") + fmt(q, p.subs - hidden(p, "subs")) }
+  return { glow: PC_WALL[pc.lv], led: PC_GLOW[pc.lv], id: "desk" + pc.lv, win: [238, 242, 250], jp: "チャンネル管理", en: "Channel studio", sub: (q) => t(q.id, "登録者 ", "Subs ") + fmt(q, p.subs - hidden(p, "subs")) }
 }
 /* 画面と電源ランプの色、画面の文字を今の状態に合わせる。変わった所だけ送る */
 function pcSync(r) {
@@ -1409,7 +1412,8 @@ function taskInfo(p) {
 
 /* ============================ PCの画面（席に座って操作する） ============================ */
 /* 席に座ると、モニターの前に本人だけに見える大きな画面が開く。並んだボタンのメッシュを直接クリックして動かす。
-   左半分が説明、右半分が最大7個のボタン、一番下に「戻る」と「次へ」。I / K / L / J / H のキーでも同じ操作ができる */
+   ホームは壁紙・アプリのアイコン・タスクバー。アプリを開くとウィンドウになり、左が説明、右が最大7個のボタン。
+   同じメッシュを並べ替えて両方に使う。I / K / L / J / H のキーでも同じ操作ができる */
 const deskDirty = (p) => { if (p.desk) p.desk.dirty = true }
 /* PCの手前に続く空きマス数。立体部品だけの家具（椅子など）は座っている間だけ本人から見えなくするので数えない */
 function deskRoom(r, it) {
@@ -1419,7 +1423,7 @@ function deskRoom(r, it) {
 }
 function hideFurniture(p, r, hide) {
   const M = rooms[r].mesh
-  for (const k in M) if (!k.startsWith("pc") && !k.startsWith("award")) for (const e of M[k]) if (e !== null) call("setOtherEntitySetting", p.id, e, "canSee", !hide)
+  for (const k in M) if (!/^-?pc|^award/.test(k)) for (const e of M[k]) if (e !== null) call("setOtherEntitySetting", p.id, e, "canSee", !hide)
 }
 function openDesk(p) {
   const it = pcItem(p), r = p.room
@@ -1431,40 +1435,44 @@ function openDesk(p) {
   if (p.run) cancelRun(p, true)
   endReveal(p)
   closeShop(p)
-  const R = rooms[r], h = clamp((free - 1.9) / 0.98, 0.9, 2.2), w = h * 1.62, y = 2.55, ui = []
-  /* メッシュの残りが足りない時は、座っている間だけ家具の立体部品をしまう。まず自分の部屋、次に今PCを使っている人の部屋 */
-  for (const q of [r].concat(Object.keys(P).filter((id) => P[id].desk).map((id) => P[id].desk.r))) if (meshSet.size + 20 > CFG.mesh.max && !rooms[q].tight) { rooms[q].tight = true; renderRoom(q) }
-  const D = p.desk = { r, u: it.u, v: it.v, lv: it.lv, page: "home", arg: null, stack: [], sel: 0, off: 0, items: [], ui, dirty: false, key: "", all: [] }
+  const R = rooms[r], h = clamp((free - 1.9) / 0.98, 0.9, 2.2), w = h * 1.7, y = 2.55, cx = -0.3, ui = []
+  /* メッシュの残りが足りない時は、座っている間だけ家具と小さな部品をしまう。まず自分の部屋、次に今PCを使っている人の部屋 */
+  for (const q of [r].concat(Object.keys(P).filter((id) => P[id].desk).map((id) => P[id].desk.r))) if (meshSet.size + UI_MESH > CFG.mesh.max && !rooms[q].tight) { rooms[q].tight = true; renderRoom(q); pcSync(q) }
+  const D = p.desk = { r, u: it.u, v: it.v, lv: it.lv, page: "home", arg: null, stack: [], sel: 0, off: 0, items: [], ui, dirty: false, key: "", all: [], fix: {}, mode: "", at: (du, py, dv) => at(cx + du, py, dv), w, h, y }
   /* 他の人には見えず、押せもしない */
   const mk = (du, py, dv, pw, ph, color, glow) => {
-    const o = boxOpts(pw, ph, 0.03, color, glow, 14), e = mkMesh("Box", o, at(du, py, dv))
+    const o = boxOpts(pw, ph, 0.02, color, glow, 14), e = mkMesh("Box", o, D.at(du, py, dv))
     if (e === null) return null
     D.all.push(e)
     call("setTargetedPlayerSettingForEveryone", e, "canSee", false, true)
     call("setOtherEntitySetting", p.id, e, "canSee", true)
     return { e, o }
   }
-  const text = (du, py) => { const q = mk(du, py + W.pcText[0], -0.68, 0.02, 0.02, UI_COLOR.text, UI_COLOR.text); if (q) q.at = at(du, py, -0.68); return q }
-  const button = (du, py, pw, ph, k, i) => {
-    const b = mk(du, py, -0.64, pw, ph, [30, 36, 50], UI_COLOR.idle), q = b && text(du, py)
+  const text = () => { const q = mk(0, y, -0.7, 0.02, 0.02, UI_COLOR.text, UI_COLOR.text); if (q) q.at = [0, y]; return q }
+  const button = (k, i) => {
+    const b = mk(0, y, -0.66, 0.1, 0.1, [30, 36, 50], UI_COLOR.idle), q = b && text()
     if (!q) return
     inter[b.e] = { k: "ui", r, b: k, i }
     call("setOtherEntitySettings", p.id, b.e, { canAttack: false, interactable: true })
     ui.push({ e: b.e, o: b.o, txt: q, k, i, key: "", tkey: "" })
   }
-  const step = (h - 0.04) / 8, top = y + h / 2 - 0.02
-  mk(0, y, -0.6, w + h * 0.06, h + h * 0.06, pcModel(it.lv)[2][7], [10, 12, 18])
-  D.text = text(-w * 0.25, y - h * 0.1)
-  for (let i = 0; i < 7; i++) button(w * 0.25, top - step * (i + 0.5), w * 0.48, step * 0.86, "row", i)
-  button(w * 0.13, top - step * 7.5, w * 0.235, step * 0.86, "back", 0); button(w * 0.375, top - step * 7.5, w * 0.235, step * 0.86, "next", 0)
-  if (D.all.length < 20) { closeDesk(p); return say(p, "画面を表示できませんでした。少し待ってからもう一度試してください", "Could not show the screen. Please try again in a moment", "#FF8888") }
+  const F = D.fix, wall = PC_WALL[it.lv]
+  mk(0, y, -0.58, w + h * 0.09, h + h * 0.09, pcModel(it.lv)[2][7], it.lv === 1 ? [120, 112, 96] : [14, 14, 18])     /* モニターの枠 */
+  mk(0, y, -0.6, w, h, wall, wall)                                                                                 /* 壁紙 */
+  mk(0, y - h * 0.455, -0.62, w, h * 0.09, [18, 22, 34], [18, 22, 34])                                             /* タスクバー */
+  F.win = mk(0, y + h * 0.045, -0.62, w * 0.97, h * 0.88, [236, 240, 247], [236, 240, 247])                        /* ウィンドウ */
+  F.bar = mk(0, y + h * 0.44, -0.64, w * 0.97, h * 0.09, [30, 44, 78], [30, 44, 78])                               /* タイトルバー */
+  F.title = text(); F.tray = text(); D.text = text()
+  for (let i = 0; i < 7; i++) button("row", i)
+  button("back", 0); button("next", 0); button("close", 0)
+  if (D.all.length < UI_MESH) { closeDesk(p); return say(p, "画面を表示できませんでした。少し待ってからもう一度試してください", "Could not show the screen. Please try again in a moment", "#FF8888") }
   hideFurniture(p, r, true)
   /* 自分の体が画面を隠さないよう、カメラの少し後ろに立たせる */
-  const cam = -0.64 - h * 0.98, seat = at(0, 1.05, cam - 0.4)
+  const cam = -0.66 - h * 0.98, seat = at(cx, 1.05, cam - 0.4)
   call("setPosition", p.id, seat[0], seat[1], seat[2]); call("setVelocity", p.id, 0, 0, 0)
   D.seat = [seat[0], seat[2]]
   call("setCameraDirection", p.id, [0, 0, flip])
-  if (CFG.pcUi.camera) call("setClientOption", p.id, "gameCamera", { mode: "fixed", position: at(0, y, cam), lookDirection: [0, 0, flip], fov: 60, playerFacing: "cursor", blendInMs: 350 })
+  if (CFG.pcUi.camera) call("setClientOption", p.id, "gameCamera", { mode: "fixed", position: at(cx, y, cam), lookDirection: [0, 0, flip], fov: 60, playerFacing: "cursor", blendInMs: 350 })
   const T = (a, b) => t(p.id, a, b)
   call("setClientOption", p.id, "customButtons", [
     { id: "pc_up", icon: "caret-up", keycode: "KeyI", description: T("上へ", "Up") }, { id: "pc_down", icon: "caret-down", keycode: "KeyK", description: T("下へ", "Down") }, { id: "pc_ok", icon: "check", keycode: "KeyL", description: T("決定", "Select") },
@@ -1487,45 +1495,113 @@ function closeDesk(p) {
   mainButtons(p)
   if (R.owner === p.id) pcSync(D.r)
 }
-const UI_COLOR = { idle: [40, 50, 76], sel: [50, 110, 220], off: [28, 30, 36], hot: [36, 112, 84], nav: [58, 62, 74], text: [16, 20, 30] }
+const UI_MESH = 28     /* 1画面で使うメッシュ数 */
+const UI_COLOR = { idle: [58, 80, 126], sel: [24, 116, 240], off: [128, 134, 148], hot: [18, 136, 88], nav: [70, 86, 124], close: [206, 48, 56], text: [16, 20, 30] }
+/* ホームに並ぶアプリ。[アイコン, 色] */
+const APPS = { edit: ["film", [214, 82, 48]], videos: ["ranking-star", [206, 44, 60]], games: ["gamepad", [112, 66, 206]], studio: ["house", [18, 140, 96]], live: ["video", [196, 40, 120]], mail: ["comment-dots", [32, 124, 214]], system: ["gear", [84, 94, 114]] }
+const PAGE_APP = { style: "edit", channel: "videos", video: "videos", game: "games", shoot: "studio" }
+/* 要素の位置と大きさ [横, 縦, 幅, 高さ]。横は幅 1、縦は高さ 1 とした画面の中心からの割合。null は出さない */
+function uiRect(k, i, home) {
+  if (k === "row") return home ? [-0.4025 + 0.155 * (i % 4), i < 4 ? 0.27 : -0.1, 0.135, 0.33] : [0.24, 0.336 - 0.094 * i, 0.46, 0.081]
+  if (k === "back") return home ? [-0.425, -0.455, 0.14, 0.076] : [-0.43, 0.44, 0.1, 0.07]
+  if (k === "next") return home ? null : [0.24, 0.336 - 0.094 * 7, 0.46, 0.075]
+  if (k === "close") return home ? null : [0.455, 0.44, 0.05, 0.07]
+  return { title: [0, 0.44], tray: [0.24, -0.455], body: home ? [0.31, 0.08] : [-0.245, 0] }[k]
+}
+const uiLen = (x) => [...x].reduce((n, c) => n + (c.charCodeAt(0) < 256 ? 0.56 : 1), 0)
+/* 長い行を max 文字(全角)で折り返す。英語は単語の途中で切らない */
+function uiWrap(x, max) {
+  const out = []
+  let a = ""
+  for (const c of x) {
+    if (uiLen(a + c) > max && !/[、。」）,.)]/.test(c)) { const k = a.lastIndexOf(" "), en = /[A-Za-z0-9]/.test(c) && k > a.length / 3; out.push(en ? a.slice(0, k) : a); a = en ? a.slice(k + 1) : "" }
+    a += c
+  }
+  return out.concat(a)
+}
+/* 暗い背景用の色を、白いウィンドウの上でも読める濃さにする */
+const uiInk = (c) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(c.slice(i, i + 2), 16) * 0.5).toString(16).padStart(2, "0")).join("")
 /* 今のページを組み立てて画面へ反映する。変わった部分だけ送る */
 function deskShow(p) {
   const D = p.desk, T = (a, b) => t(p.id, a, b)
   if (!D) return
   D.dirty = false
-  const busyNow = p.edit || p.live || (p.run && p.run.k === "home"), g = busyNow ? PAGES.work(p, T) : PAGES[D.page](p, T, D.arg)
+  const busyNow = !!(p.edit || p.live || (p.run && p.run.k === "home")), g = busyNow ? PAGES.work(p, T) : PAGES[D.page](p, T, D.arg), home = !busyNow && D.page === "home", J = p.job
   D.items = g.items || []
   const n = D.items.length, pages = Math.max(1, Math.ceil(n / 7))
   D.sel = clamp(D.sel, 0, Math.max(0, n - 1)); D.off = clamp(D.off, 0, (pages - 1) * 7)
   D.more = pages > 1
-  const z = (n) => Math.max(4, Math.round(n * W.pcText[1])), len = (x) => [...x].reduce((n, c) => n + (c.charCodeAt(0) < 256 ? 0.56 : 1), 0)
-  for (const x of D.ui) {
-    let c = UI_COLOR.nav, show = true, a = "", b = ""
-    if (x.k === "row") {
-      const q = D.items[D.off + x.i]
-      show = !!q
-      if (q) { a = q.t; b = q.s || ""; c = q.off ? UI_COLOR.off : D.off + x.i === D.sel ? UI_COLOR.sel : q.hot ? UI_COLOR.hot : UI_COLOR.idle }
-    } else if (x.k === "back") a = D.stack.length && !busyNow ? T("戻る", "Back") : T("席を立つ", "Leave")
-    else { show = D.more || (D.stack.length > 0 && !busyNow); a = !show ? "" : D.more ? T("次へ ", "Next ") + (D.off / 7 + 1) + "/" + pages : T("ホーム", "Desktop") }
-    const key = show + c.join(), tkey = a + "|" + b, fit = Math.min(1, (x.k === "row" ? 470 : 220) / (len(a) * 20 + len(b) * 15 + 12))     /* 長い題名は枠に入るまで小さくする */
-    if (key !== x.key && did("updateMeshEntity", x.e, "Box", Object.assign({}, x.o, { emissiveColor: c })) && did("setOtherEntitySettings", p.id, x.e, { canSee: show, interactable: show })) x.key = key
-    if (tkey !== x.tkey && did("setOtherEntitySetting", p.id, x.txt.e, "nameTagInfo", a ? { content: [st(a, "#FFFFFF", z(20 * fit), "700")].concat(b ? [st("  " + b, "#CFE3FF", z(15 * fit))] : []), backgroundColor: "rgba(0, 0, 0, 0)" } : null) && (!a || did("setOtherEntitySetting", p.id, x.e, "interactionPrompt", a))) x.tkey = tkey
+  const z = (n) => Math.max(4, Math.round(n * W.pcText[1])), PX = 1080, place = (q, R) => { q.at = [R[0] * D.w, D.y + R[1] * D.h]; const a = D.at(q.at[0], q.at[1] + W.pcText[0], -0.7); return did("setPosition", q.e, a[0], a[1], a[2]) }
+  const icon = (i, c, n) => ({ icon: i, style: { color: c, fontSize: z(n) + "px" } }), tag = (e, info) => did("setOtherEntitySetting", p.id, e, "nameTagInfo", info && Object.assign({ backgroundColor: "rgba(0, 0, 0, 0)", minLighting: 1 }, info))
+  /* ホームとウィンドウの切り替え。同じボタンを並べ直す */
+  const mode = home ? "home" : "win"
+  if (D.mode !== mode) {
+    let ok = true
+    for (const k of ["win", "bar", "title"]) ok = did("setOtherEntitySetting", p.id, D.fix[k].e, "canSee", !home) && ok
+    ok = place(D.fix.title, uiRect("title", 0, home)) && ok
+    ok = place(D.fix.tray, uiRect("tray", 0, home)) && ok
+    ok = place(D.text, uiRect("body", 0, home)) && ok
+    for (const x of D.ui) {
+      const R = uiRect(x.k, x.i, home)
+      x.key = x.tkey = ""; x.rect = R
+      if (!R) continue
+      const a = D.at(R[0] * D.w, D.y + R[1] * D.h, -0.66)
+      x.o.width = R[2] * D.w; x.o.height = R[3] * D.h
+      ok = did("setPosition", x.e, a[0], a[1], a[2]) && place(x.txt, R) && ok
+    }
+    D.key = D.tkey = D.bkey = ""
+    if (ok) D.mode = mode
   }
-  const q = D.items[D.sel], L = [st(g.title + "\n", "#9FE0FF", z(22), "700")].concat((g.body || []).filter((l) => l !== "").map((l) => (Array.isArray(l) ? st(l[0] + "\n", l[1], z(17)) : st(l + "\n", "#FFFFFF", z(17)))))
+  for (const x of D.ui) {
+    const q = x.k === "row" ? D.items[D.off + x.i] : null, on = q && D.off + x.i === D.sel, R = x.rect
+    let c = UI_COLOR.nav, show = !!R, a = "", b = "", i = null
+    if (x.k === "row") {
+      show = !!q
+      if (q) {
+        a = q.t; b = q.s || ""; i = q.i || null
+        if (home) { const A = APPS[q.go[0]]; i = A[0]; c = q.off ? UI_COLOR.off : on ? A[1].map((v) => Math.min(255, v + 34)) : A[1] }
+        else c = q.off ? UI_COLOR.off : on ? UI_COLOR.sel : q.hot ? UI_COLOR.hot : UI_COLOR.idle
+      }
+    } else if (x.k === "back") { const up = D.stack.length && !busyNow; a = up ? T("戻る", "Back") : T("席を立つ", "Leave"); i = up ? "arrow-left" : "door-open" }
+    else if (x.k === "next") { show = show && D.more; a = show ? T("次のページ ", "Next page ") + (D.off / 7 + 1) + "/" + pages : ""; i = "arrow-right" }
+    else { show = show && !busyNow; c = UI_COLOR.close; i = show ? "xmark" : null }
+    const key = show + c.join(), tkey = show ? [a, b, i, on].join("|") : ""
+    if (key !== x.key && did("updateMeshEntity", x.e, "Box", Object.assign({}, x.o, { emissiveColor: c })) && did("setOtherEntitySettings", p.id, x.e, { canSee: show, interactable: show })) x.key = key
+    if (tkey === x.tkey && x.tkey !== "") continue
+    if (tkey === "" && x.tkey === "" && x.blank) continue
+    let info = null
+    if (show && home && q) {
+      const f = Math.min(1, R[2] * PX * 0.94 / (uiLen(a) * 21))
+      info = { content: [icon(i, "#FFFFFF", 46)], subtitle: [st(a, "#FFFFFF", z(21 * f), "700")], subtitleBackgroundColor: "rgba(0, 0, 0, 0)" }
+      if (q.b) info.content.push(st(" " + q.b, "#FFE066", z(20), "700"))
+    } else if (show) {
+      const f = Math.min(1, R[2] * PX * 0.92 / (uiLen(a) * 22 + uiLen(b) * 17 + (i ? 30 : 0) + 14))     /* 長い題名は枠に入るまで小さくする */
+      /* 1行だと小さくなりすぎる時は、補足を2行目に回す */
+      if (b && f < 0.8) { const f1 = Math.min(0.86, R[2] * PX * 0.92 / (uiLen(a) * 22 + (i ? 30 : 0) + 14)); info = { content: (i ? [icon(i, "#FFFFFF", 22 * f1)] : []).concat(st((i ? " " : "") + a, "#FFFFFF", z(22 * f1), "700")), subtitle: [st(b, "#E2ECFF", z(Math.min(15, R[2] * PX * 0.92 / uiLen(b))))], subtitleBackgroundColor: "rgba(0, 0, 0, 0)" } }
+      else info = { content: (i ? [icon(i, "#FFFFFF", 22 * f)] : []).concat(a ? [st((i ? " " : "") + a, "#FFFFFF", z(22 * f), "700")] : [], b ? [st("  " + b, "#E2ECFF", z(17 * f))] : []) }
+    }
+    if (tag(x.txt.e, info) && (!show || did("setOtherEntitySetting", p.id, x.e, "interactionPrompt", a || T("閉じる", "Close")))) { x.tkey = tkey; x.blank = !show }
+  }
+  /* タイトルバーとタスクバー */
+  const app = APPS[PAGE_APP[D.page] || D.page] || APPS.system, tf = Math.min(1, 800 / (uiLen(g.title) * 25 + 40)), tk = home ? "" : app[0] + g.title
+  if (tk && tk !== D.tkey && tag(D.fix.title.e, { content: [icon(busyNow ? "video" : app[0], "#FFFFFF", 25 * tf), st("  " + g.title, "#FFFFFF", z(25 * tf), "700")] })) D.tkey = tk
+  const m = Math.floor(nowMs() / 60000) + (p.lang === "jp" ? 540 : 0), hm = Math.floor(m / 60) % 24 + ":" + String(m % 60).padStart(2, "0") + (p.lang === "jp" ? "" : " UTC")
+  const tray = [J ? (J.up ? T("アップロード中 ", "Uploading ") : T("書き出し中 ", "Rendering ")) + Math.floor(jobPct(J, nowMs())) + "%   " : "", fmt(p, p.subs - hidden(p, "subs")) + "   ", comma(p.coins - hidden(p, "coins")) + "   ", hm], bk = tray.join("|")
+  if (bk !== D.bkey && tag(D.fix.tray.e, { content: (tray[0] ? [st(tray[0], "#7CFC8A", z(19), "700")] : []).concat(icon("user-group", "#9FE0FF", 19), st(" " + tray[1], "#FFFFFF", z(19), "700"), icon("coins", "#FFD700", 19), st(" " + tray[2], "#FFFFFF", z(19), "700"), st(hm, "#FFFFFF", z(21), "700")) })) D.bkey = bk
+  /* 説明の文章。白い紙に濃い文字 */
+  const q = D.items[D.sel], L = [], max = home ? 17 : 24
+  if (home) L.push([g.title, "#123A78", "700"])
+  for (const l of g.body || []) if (l !== "") { const a = Array.isArray(l) ? l[0] : l; for (const y of uiWrap(a, max)) L.push([y, Array.isArray(l) ? uiInk(l[1]) : "#1B2230", Array.isArray(l) ? "700" : ""]) }
   /* 文字とボタンの位置がずれて見える端末でも、今どれを選んでいるか分かるようにする */
-  if (q) L.push(st(T("[選択中] ", "[Selected] ") + q.t, "#7FB4FF", z(17), "700"))
-  const k = JSON.stringify(L)
-  if (k !== D.key && did("setOtherEntitySetting", p.id, D.text.e, "multilineTextBox", { content: L, backgroundColor: "rgba(10, 14, 24, 0.85)", animateIn: false, visibleThroughWalls: true })) D.key = k
+  if (q) for (const y of uiWrap(T("[選択中] ", "[Selected] ") + q.t, max)) L.push([y, "#1560C8", "700"])
+  const size = Math.min(21, Math.floor((home ? 460 : 480) / (L.length * 1.4))), C = L.flatMap((l, j) => {
+    const e = j < L.length - 1 ? "\n" : "", bar = /^(\|*)(\.*) (?=\d)/.exec(l[0])     /* 棒グラフの行は、棒だけ色を付ける */
+    return bar ? [st(bar[1], "#1874F0", z(size), "700"), st(bar[2] + " ", "#A8B0BE", z(size), "700"), st(l[0].slice(bar[0].length) + e, "#1B2230", z(size))] : [st(l[0] + e, l[1], z(j === 0 && home ? size + 3 : size), l[2])]
+  }).filter((l) => l.str), k = JSON.stringify(C)
+  if (k !== D.key && did("setOtherEntitySetting", p.id, D.text.e, "multilineTextBox", { content: C, backgroundColor: home ? "rgba(255, 255, 255, 0.92)" : "rgba(236, 240, 247, 1)", animateIn: false, visibleThroughWalls: true })) D.key = k
 }
 /* 文字の位置と大きさを変えた時、開いている画面にもすぐ反映する */
-function deskRetext(p) {
-  const D = p.desk
-  if (!D) return
-  for (const q of [D.text].concat(D.ui.map((x) => x.txt))) call("setPosition", q.e, q.at[0], q.at[1] + W.pcText[0], q.at[2])
-  for (const x of D.ui) x.tkey = ""
-  D.key = ""
-  deskShow(p)
-}
+function deskRetext(p) { if (p.desk) { p.desk.mode = ""; deskShow(p) } }
 function deskGo(p, page, arg) { const D = p.desk; if (!D) return; D.stack.push([D.page, D.arg, D.sel, D.off]); D.page = page; D.arg = arg; D.sel = D.off = 0 }
 function deskSwap(p, page, arg) { const D = p.desk; if (!D) return; D.page = page; D.arg = arg; D.sel = D.off = 0 }
 function deskHome(p) { const D = p.desk; if (!D) return; D.stack = []; D.page = "home"; D.arg = null; D.sel = D.off = 0; D.dirty = true }
@@ -1556,6 +1632,7 @@ function deskInput(p, b, i) {
   else if (b === "ok") deskPick(p, D.sel)
   else if (b === "exit") return closeDesk(p)
   else if (b === "back") { if (p.edit || (p.run && p.run.k === "home")) return; sound(p, "uiClick", 0.5, 0.8); deskBack(p) }
+  else if (b === "close") { if (busy(p)) return; sound(p, "uiClick", 0.5, 0.8); deskHome(p) }
   else if (b === "next") { sound(p, "uiClick", 0.5); if (D.more) { D.off = D.off + 7 < n ? D.off + 7 : 0; D.sel = D.off } else deskHome(p) }
   else if ((b === "up" || b === "down") && n) { D.sel = (D.sel + (b === "up" ? n - 1 : 1)) % n; D.off = Math.floor(D.sel / 7) * 7 }
   if (p.desk) deskShow(p)
@@ -1571,23 +1648,23 @@ function tickDesk(p, n) {
   if (D.dirty || n % 20 === 0) deskShow(p)
 }
 
-/* ---- 画面の各ページ。{ title, body: [行 または [行, 色]], items: [{ t 名前, s 補足, go: [ページ, 引数] または run, off 押せない理由, hot 強調 }] } ---- */
+/* ---- 画面の各ページ。{ title, body: [行 または [行, 色]], items: [{ t 名前, s 補足, go: [ページ, 引数] または run, off 押せない理由, hot 強調, i アイコン, b ホームで出す件数 }] } ---- */
 const PAGES = {
   home: (p, T) => {
     const now = nowMs(), g = trendAt(now), n = matList(p).reduce((a, m) => a + matRow(p, m[0], m[2])[m[1]], 0), h = GAMES[hotGame(now) - 1], J = p.job, F = p.misc.flame
     return {
-      title: T("デスクトップ", "Desktop"),
+      title: T("マイチャンネル", "My channel"),
       body: [T("登録者 ", "Subs ") + fmt(p, p.subs - hidden(p, "subs")), T("コイン ", "Coins ") + comma(p.coins - hidden(p, "coins")), T("総再生 ", "Total views ") + fmt(p, p.totalViews - hidden(p, "views")), T("素材 ", "Footage ") + n + T("個", ""),
         [T("トレンド ", "Trend ") + gName(p, g) + " x2.0", GENRES[g].color], [T("話題のゲーム ", "Hot game ") + tp(p, [h.jp, h.en]), "#6EC6FF"],
         J ? [(J.up ? T("アップロード中 ", "Uploading ") : T("書き出し中 ", "Rendering ")) + Math.floor(jobPct(J, now)) + "%", "#7CFC8A"] : "", F ? [T("炎上中。メールから謝罪動画を投稿", "Backlash. Post an apology from Mail"), "#FF6666"] : ""],
       items: [
-        { t: T("動画編集", "Video editor"), s: n ? T("素材 ", "Footage ") + n : T("素材なし", "No footage"), go: ["edit"] },
-        { t: T("動画と分析", "Videos and analytics"), s: p.videos + T("本", " videos"), go: ["videos", 0] },
-        { t: T("ゲーム", "Games"), s: T("所持 ", "Owned ") + Object.keys(p.games).length + "/" + GAMES.length, go: ["games"] },
-        { t: T("おうち撮影", "Home studio"), s: T("雑談・歌・開封・イラスト", "Talk, sing, unbox, draw"), go: ["studio"] },
-        { t: T("ライブ配信", "Live stream"), s: p.subs >= CFG.liveMinSubs ? "" : T("登録者 1万人 で解放", "Unlocks at 10,000 subs"), go: ["live"], off: p.subs >= CFG.liveMinSubs ? null : ["登録者 1万人 で解放されます", "Unlocks at 10,000 subscribers"] },
-        { t: T("受信メール", "Mail"), s: F ? T("重要", "Urgent") : p.misc.spon ? T("新着 1件", "1 new") : "", go: ["mail"], hot: !!(F || p.misc.spon) },
-        { t: T("PCの管理", "System"), s: T("性能・強化・電源", "Specs, upgrades, power"), go: ["system"] }
+        { t: T("動画編集", "Video editor"), b: n ? String(n) : "", go: ["edit"] },
+        { t: T("動画と分析", "Analytics"), go: ["videos", 0] },
+        { t: T("ゲーム", "Games"), go: ["games"] },
+        { t: T("おうち撮影", "Home studio"), go: ["studio"] },
+        { t: T("ライブ配信", "Live stream"), go: ["live"], off: p.subs >= CFG.liveMinSubs ? null : ["登録者 1万人 で解放されます", "Unlocks at 10,000 subscribers"] },
+        { t: T("受信メール", "Mail"), b: F ? T("重要", "Urgent") : p.misc.spon ? T("新着", "New") : "", go: ["mail"] },
+        { t: T("PCの管理", "System"), go: ["system"] }
       ]
     }
   },
@@ -1602,7 +1679,7 @@ const PAGES = {
       title: T("動画編集: 素材を選ぶ", "Editor: pick footage"),
       body: [L.length ? T("右から素材を選んでください", "Pick footage on the right") : T("素材がありません。街のロケ地か「おうち撮影」「ゲーム」で撮影しましょう", "No footage. Film in town, or use Home studio or Games"), T("編集の成功判定 ", "Edit zone ") + cut(zoneSize(p) * 100, 1) + "%", T("機材の再生数効果 +", "Gear views +") + cut(gear(p).view * 100, 1) + "%",
         J ? [(J.up ? T("前の動画をアップロード中 ", "Uploading the last video ") : T("前の動画を書き出し中 ", "Rendering the last video ")) + Math.floor(jobPct(J, now)) + "%", "#7CFC8A"] : ""],
-      items: L.map((m) => ({ t: "[" + RARES[m[1]].n + "] " + (m[2] ? xName(p, m[0], m[2]) : gName(p, m[0])), s: (m[2] ? gName(p, m[0]) + "  " : "") + "x" + matRow(p, m[0], m[2])[m[1]] + (m[0] === trendAt(now) ? T("  トレンド", "  Trending") : ""), go: ["style", m] }))
+      items: L.map((m) => ({ i: GENRES[m[0]].icon, t: "[" + RARES[m[1]].n + "] " + (m[2] ? xName(p, m[0], m[2]) : gName(p, m[0])), s: (m[2] ? gName(p, m[0]) + "  " : "") + "x" + matRow(p, m[0], m[2])[m[1]] + (m[0] === trendAt(now) ? T("  トレンド", "  Trending") : ""), go: ["style", m] }))
     }
   },
   style: (p, T, m) => {
@@ -1611,8 +1688,8 @@ const PAGES = {
       title: "[" + RARES[m[1]].n + "] " + (m[2] ? xName(p, m[0], m[2]) : gName(p, m[0])),
       body: [H.ep ? T("今回は第", "Episode ") + H.ep + T("話 / 全", " of ") + GAMES[m[2] - 1].eps + T("話", "") : "", GENRES[m[0]].home || m[2] ? T("内容の倍率 x", "Content bonus x") + cut(H.m, 2) : "", m[0] === trendAt(nowMs()) ? [T("トレンド x2.0", "Trending x2.0"), "#FFD700"] : "", s && s.g === m[0] ? [T("企業案件の対象 +", "Sponsor bonus +") + comma(s.r), "#7CFC8A"] : "", c ? [T("コラボ +50%", "Collab +50%"), "#FF9BD2"] : "",
         T("サムネイル: ", "Thumbnail: ") + T(th[0], th[1]), T(th[2], th[3])],
-      items: [{ t: T("ショート動画を作る", "Make a Short"), s: T("登録者が伸びやすい", "Better for subs"), run: go("short"), hot: true }, { t: T("長尺動画を作る", "Make a long video"), s: T("収益が高い", "Better income"), run: go("long"), hot: true }]
-        .concat(THUMBS.map((x, i) => ({ t: T("サムネ: ", "Thumb: ") + T(x[0], x[1]), s: i === p.misc.th ? T("選択中", "Selected") : "", run: () => { p.misc.th = i; mark(p, "misc") } })))
+      items: [{ i: "mobile-screen-button", t: T("ショート動画を作る", "Make a Short"), s: T("登録者が伸びやすい", "Better for subs"), run: go("short"), hot: true }, { i: "film", t: T("長尺動画を作る", "Make a long video"), s: T("収益が高い", "Better income"), run: go("long"), hot: true }]
+        .concat(THUMBS.map((x, i) => ({ i: "image", t: T("サムネ: ", "Thumb: ") + T(x[0], x[1]), s: i === p.misc.th ? T("選択中", "Selected") : "", run: () => { p.misc.th = i; mark(p, "misc") } })))
     }
   },
   videos: (p, T, sort) => {
@@ -1620,8 +1697,8 @@ const PAGES = {
     return {
       title: T("動画と分析", "Videos and analytics"),
       body: [T("動画 ", "Videos ") + comma(p.videos) + T("本  総再生 ", "  Total views ") + comma(p.totalViews), T("[直近", "[Last ") + p.vids.length + T("本の合計]", " videos]"), T("高評価 ", "Likes ") + comma(sum("l")) + T("  低評価 ", "  Dislikes ") + comma(sum("d")), T("コメント ", "Comments ") + comma(sum("c")), T("収益 +", "Income +") + comma(sum("co"))],
-      items: [{ t: T("チャンネル全体の分析", "Channel analytics"), go: ["channel"] }, { t: T("並び順: ", "Sort: ") + T(q[0], q[1]), run: () => deskSwap(p, "videos", ((sort || 0) + 1) % S.length) }]
-        .concat(L.map((v) => ({ t: "#" + v.n + " " + vTitle(p, v), s: T("視聴 ", "Views ") + fmt(p, v.v) + T("  高評価 ", "  Likes ") + fmt(p, v.l) + "  +" + fmt(p, v.co), hot: !!(v.f & FLAG.viral), go: ["video", { n: v.n, k: 0 }] })))
+      items: [{ i: "ranking-star", t: T("チャンネル全体の分析", "Channel analytics"), go: ["channel"] }, { t: T("並び順: ", "Sort: ") + T(q[0], q[1]), run: () => deskSwap(p, "videos", ((sort || 0) + 1) % S.length) }]
+        .concat(L.map((v) => ({ i: GENRES[v.g].icon, t: "#" + v.n + " " + vTitle(p, v), s: T("視聴 ", "Views ") + fmt(p, v.v), hot: !!(v.f & FLAG.viral), go: ["video", { n: v.n, k: 0 }] })))
     }
   },
   channel: (p, T) => ({ title: T("チャンネル全体の分析", "Channel analytics"), body: analytics(p).split("\n").flatMap((l) => l.split("  ")).concat([[T("[機材の効果]", "[Gear effects]"), "#FFD700"]], statsText(p).split("\n")), items: [] }),
@@ -1629,14 +1706,14 @@ const PAGES = {
   video: (p, T, a) => {
     const v = p.vids.find((x) => x.n === a.n)
     if (!v) return { title: T("動画が見つかりません", "Video not found"), items: [] }
-    return { title: "#" + v.n + " " + vTitle(p, v), body: [[tp(p, VTABS[a.k][0]), "#FFD700"]].concat(VTABS[a.k][1](p, v, vStat(v), T)), items: VTABS.map((x, i) => ({ t: tp(p, x[0]), s: i === a.k ? T("表示中", "Showing") : "", run: () => { p.desk.arg = { n: a.n, k: i } } })) }
+    return { title: "#" + v.n + " " + vTitle(p, v), body: [[tp(p, VTABS[a.k][0]), "#FFD700"]].concat(VTABS[a.k][1](p, v, vStat(v), T)), items: VTABS.map((x, i) => ({ i: ["circle-info", "globe", "video", "user-group", "comment-dots", "coins", "trophy"][i], t: tp(p, x[0]), s: i === a.k ? T("表示中", "Showing") : "", run: () => { p.desk.arg = { n: a.n, k: i } } })) }
   },
   games: (p, T) => {
     const now = nowMs(), hot = hotGame(now), sale = saleGame(now)
     return {
       title: T("ゲームストアとライブラリ", "Game store and library"),
       body: [T("購入したゲームを実況できます", "Buy a game, then record it"), T("コイン ", "Coins ") + comma(p.coins), [T("話題 x1.5: ", "Hot x1.5: ") + xName(p, GAMING, hot), "#FFD700"], [T("30%引き: ", "30% off: ") + xName(p, GAMING, sale), "#7CFC8A"], T("入れ替わりまで ", "Changes in ") + clock(CFG.trendMs * 2 - (now % (CFG.trendMs * 2)))],
-      items: GAMES.map((G, i) => ({ t: tp(p, [G.jp, G.en]), s: (p.games[i + 1] ? T("所持", "Owned") : comma(gamePrice(i + 1, now)) + T(" コイン", " coins")) + (i + 1 === hot ? T("  話題", "  Hot") : "") + (i + 1 === sale && !p.games[i + 1] ? T("  セール", "  Sale") : ""), hot: !!p.games[i + 1], go: ["game", i + 1] }))
+      items: GAMES.map((G, i) => ({ i: p.games[i + 1] ? "gamepad" : "cart-shopping", t: tp(p, [G.jp, G.en]), s: (p.games[i + 1] ? T("所持", "Owned") : comma(gamePrice(i + 1, now)) + T(" コイン", " coins")) + (i + 1 === hot ? T("  話題", "  Hot") : "") + (i + 1 === sale && !p.games[i + 1] ? T("  セール", "  Sale") : ""), hot: !!p.games[i + 1], go: ["game", i + 1] }))
     }
   },
   game: (p, T, x) => {
@@ -1646,15 +1723,15 @@ const PAGES = {
       body: [T("ジャンル: ", "Type: ") + tp(p, G.type), T("必要なPC: Lv", "Needs PC Lv") + G.pc + T("（今は Lv", " (yours is Lv") + lv + T("）", ")"), T("人気 x", "Popularity x") + G.pop + T("  難しさ ", "  Difficulty ") + "|".repeat(1 + Math.round(G.d * 4)) + ".".repeat(4 - Math.round(G.d * 4)),
         G.eps ? T("物語: ", "Story: ") + (own ? own[1] : 0) + "/" + G.eps + T("話", " episodes") + (own && own[1] >= G.eps ? T("（クリア済み）", " (cleared)") : "") : T("何度でも遊べる作品", "Endless game"), own ? T("投稿した動画 ", "Videos posted ") + own[0] + T("本", "") : "",
         T("次の動画の倍率 x", "Next video bonus x") + cut(H.m, 2), H.hot ? [T("今話題のゲームです", "Everyone is watching this now"), "#FFD700"] : "", fatigue(p, GAMING, x) < 0.8 ? [T("視聴者が飽き気味です", "Viewers are getting tired of it"), "#FFB347"] : ""],
-      items: own ? [{ t: T("実況プレイを撮影", "Record a playthrough"), s: G.eps && own[1] < G.eps ? T("第", "Episode ") + (own[1] + 1) + T("話", "") : "", run: () => startHome(p, GAMING, x), off: no, hot: !no },
-        { t: T("このゲームを配信", "Stream this game"), s: p.subs < CFG.liveMinSubs ? T("登録者 1万人 で解放", "Unlocks at 10,000 subs") : "", run: () => startLive(p, x), off: no || (p.subs < CFG.liveMinSubs ? ["登録者 1万人 で解放されます", "Unlocks at 10,000 subscribers"] : null) }]
-        : [{ t: T("購入する", "Buy"), s: comma(price) + T(" コイン", " coins"), run: () => buyGame(p, x), hot: true, off: p.coins < price ? ["コインが足りません（必要: " + comma(price) + "）", "Not enough coins (need " + comma(price) + ")"] : null }]
+      items: own ? [{ i: "video", t: T("実況プレイを撮影", "Record a playthrough"), s: G.eps && own[1] < G.eps ? T("第", "Episode ") + (own[1] + 1) + T("話", "") : "", run: () => startHome(p, GAMING, x), off: no, hot: !no },
+        { i: "globe", t: T("このゲームを配信", "Stream this game"), s: p.subs < CFG.liveMinSubs ? T("登録者 1万人 で解放", "Unlocks at 10,000 subs") : "", run: () => startLive(p, x), off: no || (p.subs < CFG.liveMinSubs ? ["登録者 1万人 で解放されます", "Unlocks at 10,000 subscribers"] : null) }]
+        : [{ i: "cart-shopping", t: T("購入する", "Buy"), s: comma(price) + T(" コイン", " coins"), run: () => buyGame(p, x), hot: true, off: p.coins < price ? ["コインが足りません（必要: " + comma(price) + "）", "Not enough coins (need " + comma(price) + ")"] : null }]
     }
   },
   studio: (p, T) => ({
     title: T("おうち撮影", "Home studio"),
     body: [T("自分の部屋で素材を撮影します", "Film without leaving your room"), T("3段のミニゲームに成功するほど高レア", "Clear more of the 3 steps for rarer footage"), T("同じジャンルが続くと少しずつ飽きられます", "Repeating a genre slowly bores viewers")],
-    items: [TALK, SONG, REVIEW, ART].map((g) => { const no = homeBlock(p, g, 1); return { t: gName(p, g), s: no ? tp(p, no) : "x" + cut(fatigue(p, g, 0), 2), go: ["shoot", g] } })
+    items: [TALK, SONG, REVIEW, ART].map((g) => { const no = homeBlock(p, g, 1); return { i: GENRES[g].icon, t: gName(p, g), s: no ? (g === SONG ? T("マイクが必要", "Needs a microphone") : T("ソフトが必要", "Needs software")) : T("再生数 x", "Views x") + cut(fatigue(p, g, 0), 2), go: ["shoot", g] } })
   }),
   shoot: (p, T, g) => {
     const no = homeBlock(p, g, 1), hard = (d) => T("難しさ ", "Difficulty ") + "|".repeat(1 + Math.round(d * 4)) + ".".repeat(4 - Math.round(d * 4))
@@ -1662,19 +1739,20 @@ const PAGES = {
       : g === REVIEW ? PRODUCTS.map((x, i) => ({ t: tp(p, [x.jp, x.en]), s: comma(x.price) + T(" コイン  再生 x", " coins  views x") + x.pop + (x.floor ? "  " + RARES[x.floor].n + T("以上確定", " or better") : ""), run: () => startHome(p, g, i + 1), off: p.coins < x.price ? ["コインが足りません", "Not enough coins"] : null }))
       : (g === SONG ? SONGS : ARTS).map((x, i) => ({ t: tp(p, [x.jp, x.en]), s: hard(x.d) + (x.lucky ? T("  全成功でSR以上", "  All clear: SR or better") : ""), run: () => startHome(p, g, i + 1), off: no }))
     if (g === ART && !p.misc.art) items.unshift({ t: T("お絵描きソフトを購入", "Buy drawing software"), s: comma(ART_PRICE) + T(" コイン（1回だけ）", " coins (one time)"), hot: true, run: () => { if (spend(p, ART_PRICE)) { p.misc.art = 1; mark(p, "misc"); sound(p, "cashRegister"); say(p, "お絵描きソフトを購入しました", "Drawing software installed", "#7CFC8A") } } })
+    for (const x of items) x.i = GENRES[g].icon
     return { title: gName(p, g), body: [no ? [tp(p, no), "#FFB347"] : T("右から選ぶと撮影が始まります", "Pick one to start recording"), g === REVIEW ? T("商品は1回の撮影で使い切ります", "Each product is used up by one recording") : "", g === trendAt(nowMs()) ? [T("トレンド x2.0", "Trending x2.0"), "#FFD700"] : ""].concat(HOME_STEPS[g].map((x, i) => (i + 1) + ". " + tp(p, [x[1], x[2]]))), items }
   },
   live: (p, T) => {
     const cd = (p.cd.live || 0) - nowMs()
     return {
       title: T("ライブ配信", "Live stream"), body: [CFG.liveSeconds + T("秒間の生配信。スパチャが飛んできます", " seconds of live streaming with Super Chats"), T("話題のゲームほど人が集まります", "Hot games draw more viewers"), cd > 0 ? [T("次の配信まで ", "Next stream in ") + clock(cd), "#FFB347"] : ""],
-      items: [{ t: T("雑談配信", "Just chatting"), run: () => startLive(p, 0) }].concat(Object.keys(p.games).map(Number).map((x) => ({ t: xName(p, GAMING, x), s: T("視聴者 x", "Viewers x") + cut(homeFx(p, GAMING, x, nowMs()).m, 2), run: () => startLive(p, x), off: homeBlock(p, GAMING, x) })))
+      items: [{ i: "comment-dots", t: T("雑談配信", "Just chatting"), run: () => startLive(p, 0) }].concat(Object.keys(p.games).map(Number).map((x) => ({ i: "gamepad", t: xName(p, GAMING, x), s: T("視聴者 x", "Viewers x") + cut(homeFx(p, GAMING, x, nowMs()).m, 2), run: () => startLive(p, x), off: homeBlock(p, GAMING, x) })))
     }
   },
   mail: (p, T) => {
     const s = p.misc.spon, F = p.misc.flame, items = []
-    if (F) items.push({ t: T("謝罪動画を投稿", "Post an apology video"), s: T("登録者 +", "Subs +") + comma(F.lost), hot: true, run: () => apologize(p) })
-    if (s) items.push({ t: T("この案件の動画を作る", "Make this video"), go: ["edit"] }, { t: T("案件を断る", "Decline the deal"), run: () => declineSpon(p) })
+    if (F) items.push({ i: "exclamation-triangle", t: T("謝罪動画を投稿", "Post an apology video"), s: T("登録者 +", "Subs +") + comma(F.lost), hot: true, run: () => apologize(p) })
+    if (s) items.push({ i: "film", t: T("この案件の動画を作る", "Make this video"), go: ["edit"] }, { i: "xmark", t: T("案件を断る", "Decline the deal"), run: () => declineSpon(p) })
     return { title: T("受信メール", "Mail"), body: [F ? [T("炎上しています。登録者 -", "Backlash. Subs -") + comma(F.lost), "#FF6666"] : "", s ? [T("差出人: ", "From: ") + tp(p, SPONSORS[s.c]), "#7CFC8A"] : T("新しい企業案件はありません", "No sponsor deals right now"), s ? T("依頼: 「", "Request: a ") + gName(p, s.g) + T("」の動画", " video") : "", s ? T("報酬 +", "Reward +") + comma(s.r) + T(" コイン", " coins") : "", s ? T("期限 ", "Expires in ") + clock(s.exp - nowMs()) : ""], items }
   },
   system: (p, T) => {
@@ -1682,9 +1760,9 @@ const PAGES = {
     const cost = PC_PRICE[it.lv + 1], poor = (n) => (p.coins < n ? ["コインが足りません（必要: " + comma(n) + "）", "Not enough coins (need " + comma(n) + ")"] : null)
     return {
       title: T("PCの管理  Lv", "System  Lv") + it.lv, body: taskInfo(p).split("\n").concat(Object.keys(PARTS).map((k) => tp(p, [PARTS[k].jp, PARTS[k].en]) + " Lv" + m[k] + "  " + eff[k](PARTS[k].v[m[k] - 1]))),
-      items: [{ t: it.lv < 5 ? T("PC本体を Lv", "Upgrade PC to Lv") + (it.lv + 1) + T(" に強化", "") : T("PC本体は最大", "PC is at max"), s: it.lv < 5 ? comma(cost) + T(" コイン", " coins") : "", off: it.lv < 5 ? poor(cost) : ["PCは最大レベルです", "Your PC is at max level"], run: () => buyItem(p, "pc") }]
-        .concat(Object.keys(PARTS).map((k) => { const lv = m[k], full = lv >= 5, lock = !full && lv >= cap; return { t: tp(p, [PARTS[k].jp, PARTS[k].en]) + (full ? T(" 最大", " MAX") : " Lv" + (lv + 1)), s: full ? "" : lock ? T("PC本体 Lv", "Needs PC Lv") + lv + T(" が必要", "") : comma(PART_PRICE[lv + 1]) + T(" コイン  ", " coins  ") + eff[k](PARTS[k].v[lv]), off: full ? ["このパーツは最大です", "This part is at max level"] : lock ? ["PC本体のLvを上げると取り付けられます", "Upgrade the PC itself first"] : poor(PART_PRICE[lv + 1]), run: () => buyPart(p, k) } }),
-          [{ t: T("シャットダウン", "Shut down"), run: () => pcOff(p) }])
+      items: [{ i: "desktop", t: it.lv < 5 ? T("PC本体を Lv", "Upgrade PC to Lv") + (it.lv + 1) + T(" に強化", "") : T("PC本体は最大", "PC is at max"), s: it.lv < 5 ? comma(cost) + T(" コイン", " coins") : "", off: it.lv < 5 ? poor(cost) : ["PCは最大レベルです", "Your PC is at max level"], run: () => buyItem(p, "pc") }]
+        .concat(Object.keys(PARTS).map((k) => { const lv = m[k], full = lv >= 5, lock = !full && lv >= cap; return { i: "gear", t: tp(p, [PARTS[k].jp, PARTS[k].en]) + (full ? T(" 最大", " MAX") : " Lv" + (lv + 1)), s: full ? "" : lock ? T("PC本体 Lv", "Needs PC Lv") + lv + T(" が必要", "") : comma(PART_PRICE[lv + 1]) + T(" コイン  ", " coins  ") + eff[k](PARTS[k].v[lv]), off: full ? ["このパーツは最大です", "This part is at max level"] : lock ? ["PC本体のLvを上げると取り付けられます", "Upgrade the PC itself first"] : poor(PART_PRICE[lv + 1]), run: () => buyPart(p, k) } }),
+          [{ i: "power-off", t: T("シャットダウン", "Shut down"), run: () => pcOff(p) }])
     }
   }
 }

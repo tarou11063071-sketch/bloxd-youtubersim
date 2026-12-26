@@ -23,6 +23,7 @@ function makeWorld(opts = {}) {
     let s = ""
     for (const q of parts) {
       if (typeof q === "string") { s += q; continue }
+      if (q && q.icon) { icon(q.icon); if (!/^#[0-9A-Fa-f]{6}$/.test(q.style.color) || !/^\d+px$/.test(q.style.fontSize)) bad("icon style"); continue }
       if (!q || typeof q.str !== "string") bad("bad text part in " + m + ": " + JSON.stringify(q))
       for (const k in q) if (!["str", "style"].includes(k)) bad("bad text key " + k)
       for (const k in q.style || {}) if (!["color", "fontSize", "fontWeight", "opacity"].includes(k)) bad("bad style key " + k)
@@ -45,7 +46,7 @@ function makeWorld(opts = {}) {
   const eSet = (viewer, eid, k, v) => {
     if (!isEnt(eid)) bad("setting on unknown entity " + eid)
     if (!ESET.has(k)) bad("unknown entity setting " + k)
-    if (k === "nameTagInfo" && v !== null) { text(viewer, v.content, "nameTag"); if (v.subtitle) text(viewer, v.subtitle, "nameTagSub") }
+    if (k === "nameTagInfo" && v !== null) { for (const q in v) if (!["content", "subtitle", "backgroundColor", "subtitleBackgroundColor", "minLighting"].includes(q)) bad("nameTag key " + q); text(viewer, v.content, "nameTag"); if (v.subtitle) text(viewer, v.subtitle, "nameTagSub") }
     if (k === "multilineTextBox") text(viewer, v.content, "textBox")
     if (k === "interactionPrompt") text(viewer, v, "prompt")
     const E = isEnt(eid);
@@ -240,7 +241,7 @@ function makeWorld(opts = {}) {
     throw new Error("ページを送っても出ない " + re)
   }
   w.nav = (id, ...res) => { w.sit(id); w.tick(6); const p = w.g.P[id]; while (p.desk && p.desk.stack.length) w.press(id, p.desk.ui.find((x) => x.k === "back")); let r; for (const q of res) r = w.click(id, q); return r }
-  w.body = (id) => { const D = w.g.P[id].desk; w.g.deskShow(w.g.P[id]); return w.meshes[D.text.e].seen[id].multilineTextBox.content.map((q) => q.str).join("") }
+  w.body = (id) => { const D = w.g.P[id].desk; w.g.deskShow(w.g.P[id]); const tag = w.meshes[D.fix.title.e].seen[id]; return (tag.canSee ? tag.nameTagInfo.content[1].str + "\n" : "") + w.meshes[D.text.e].seen[id].multilineTextBox.content.map((q) => q.str).join("") }
   /* 素材と種類を選んで編集を始める */
   w.make = (id, style, re) => { w.sit(id); w.nav(id, /^(動画編集|Video editor)$/); if (w.g.P[id].desk && !w.g.P[id].desk.items.length) return "cannot"; w.click(id, re || /./); return w.click(id, style === "short" ? /ショート動画を作る|Make a Short/ : /長尺動画を作る|Make a long/) }
   w.at = (id, rel, dy = 0) => { const m = w.g.mid(rel); w.players[id].pos = [m[0], m[1] + dy, m[2]] }
